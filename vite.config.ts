@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import pkg from './package.json' with { type: 'json' };
 import { LANGS, landingPage, robots, sitemap } from './site/landing.ts';
+import { TECHS, guideIndex, guidePaths, techniquePage } from './site/guide.ts';
 
 /** Landing pages per language, robots.txt, sitemap.xml and absolute link-preview tags. */
 function site(url: string): Plugin {
@@ -21,9 +22,13 @@ function site(url: string): Plugin {
       return html.replace('</head>', `    ${tags.join('\n    ')}\n  </head>`);
     },
     generateBundle() {
-      for (const l of LANGS) this.emitFile({ type: 'asset', fileName: `${l}/index.html`, source: landingPage(l, url) });
+      for (const l of LANGS) {
+        this.emitFile({ type: 'asset', fileName: `${l}/index.html`, source: landingPage(l, url) });
+        this.emitFile({ type: 'asset', fileName: `${l}/guide/index.html`, source: guideIndex(l, url) });
+        for (const t of TECHS) this.emitFile({ type: 'asset', fileName: `${l}/guide/${t.slug}/index.html`, source: techniquePage(l, t.slug, url) });
+      }
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robots(url) });
-      if (url) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap(url) });
+      if (url) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap(url, guidePaths()) });
     },
   };
 }

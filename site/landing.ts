@@ -10,7 +10,7 @@ interface Copy {
   rulesTitle: string; rules: string[];
   featTitle: string; feats: [string, string][];
   faqTitle: string; faq: [string, string][];
-  langName: string; privacy: string; terms: string;
+  langName: string; privacy: string; terms: string; guideLink: string;
 }
 
 const C: Record<L, Copy> = {
@@ -39,7 +39,7 @@ const C: Record<L, Copy> = {
       ['I have never played killer sudoku.', 'Start with the Starter level. Its hints are fully free and the guide explains each technique with an example.'],
       ['Which languages?', 'English, Korean, Japanese, German, French and Spanish.'],
     ],
-    langName: 'English', privacy: 'Privacy', terms: 'Terms',
+    langName: 'English', privacy: 'Privacy', terms: 'Terms', guideLink: 'All solving techniques, explained →',
   },
   ko: {
     title: '합 · 풀이법을 알려 주는 무료 킬러 스도쿠',
@@ -66,7 +66,7 @@ const C: Record<L, Copy> = {
       ['킬러 스도쿠가 처음이에요.', '입문 단계부터 시작해 보세요. 입문 힌트는 모두 무료이고, 가이드가 기법마다 예시로 설명해요.'],
       ['어떤 언어를 지원하나요?', '한국어, 영어, 일본어, 독일어, 프랑스어, 스페인어예요.'],
     ],
-    langName: '한국어', privacy: '개인정보처리방침', terms: '이용약관',
+    langName: '한국어', privacy: '개인정보처리방침', terms: '이용약관', guideLink: '풀이 기법 전체 보기 →',
   },
   ja: {
     title: 'HAP · 解き方を教えてくれる無料キラーナンプレ（キラー数独）',
@@ -93,7 +93,7 @@ const C: Record<L, Copy> = {
       ['キラーナンプレは初めてです。', '入門レベルから始めてください。入門のヒントはすべて無料で、ガイドが各テクニックを例で説明します。'],
       ['対応言語は？', '日本語、英語、韓国語、ドイツ語、フランス語、スペイン語です。'],
     ],
-    langName: '日本語', privacy: 'プライバシー', terms: '利用規約',
+    langName: '日本語', privacy: 'プライバシー', terms: '利用規約', guideLink: '解き方・テクニックをすべて見る →',
   },
   de: {
     title: 'HAP · Kostenloses Killer-Sudoku mit Tipps, die erklären',
@@ -119,7 +119,7 @@ const C: Record<L, Copy> = {
       ['Ist es kostenlos?', 'Ja. Einfache Tipps sind kostenlos, ausführliche Erklärungen gibt es täglich mehrmals gratis.'],
       ['Ich kenne Killer-Sudoku noch nicht.', 'Fang mit der Stufe „Einstieg“ an. Dort sind alle Tipps kostenlos.'],
     ],
-    langName: 'Deutsch', privacy: 'Datenschutz', terms: 'Nutzungsbedingungen',
+    langName: 'Deutsch', privacy: 'Datenschutz', terms: 'Nutzungsbedingungen', guideLink: 'Alle Lösungstechniken erklärt →',
   },
   fr: {
     title: 'HAP · Sudoku killer gratuit avec des indices qui expliquent',
@@ -145,7 +145,7 @@ const C: Record<L, Copy> = {
       ['C’est gratuit ?', 'Oui. Les indices simples sont gratuits et des explications détaillées sont offertes chaque jour.'],
       ['Je débute au sudoku killer.', 'Commencez par le niveau Initiation : tous ses indices sont gratuits.'],
     ],
-    langName: 'Français', privacy: 'Confidentialité', terms: 'Conditions',
+    langName: 'Français', privacy: 'Confidentialité', terms: 'Conditions', guideLink: 'Toutes les techniques expliquées →',
   },
   es: {
     title: 'HAP · Sudoku killer gratis con pistas que enseñan',
@@ -171,7 +171,7 @@ const C: Record<L, Copy> = {
       ['¿Es gratis?', 'Sí. Las pistas básicas son gratis y cada día tienes explicaciones detalladas gratuitas.'],
       ['Nunca he jugado al sudoku killer.', 'Empieza por el nivel Inicio: todas sus pistas son gratis.'],
     ],
-    langName: 'Español', privacy: 'Privacidad', terms: 'Términos',
+    langName: 'Español', privacy: 'Privacidad', terms: 'Términos', guideLink: 'Todas las técnicas explicadas →',
   },
 };
 
@@ -246,6 +246,7 @@ footer a{color:var(--muted)}
 <ol>${c.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>
 <h2>${esc(c.featTitle)}</h2>
 <ul class="f">${c.feats.map(([t, d]) => `<li><b>${esc(t)}</b>${esc(d)}</li>`).join('')}</ul>
+<p><a href="guide/">${esc(c.guideLink)}</a></p>
 <h2>${esc(c.faqTitle)}</h2>
 <dl>${c.faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl>
 <p class="cta"><a class="p" href="../?lang=${lang}&ref=landing-${lang}">${esc(c.play)}</a></p>
@@ -258,11 +259,12 @@ export function robots(site: string): string {
   return `User-agent: *\nAllow: /\n${site ? `Sitemap: ${site}sitemap.xml\n` : ''}`;
 }
 
-export function sitemap(site: string): string {
+export function sitemap(site: string, extra: string[] = []): string {
   const urls = ['', ...LANGS.map((l) => `${l}/`)];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${urls.map((u) => `  <url><loc>${site}${u}</loc>${u ? LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${site}${l}/"/>`).join('') : ''}</url>`).join('\n')}
+${extra.map((u) => `  <url><loc>${site}${u}</loc></url>`).join('\n')}
 </urlset>
 `;
 }
