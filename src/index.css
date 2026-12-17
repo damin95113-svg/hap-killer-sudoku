@@ -103,12 +103,17 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 }
 .board-wrap { position: relative; width: max(var(--board), 270px); }
 .side { width: max(var(--board), 270px); display: flex; flex-direction: column; gap: 10px; }
+/* computers: the top bar moves into the side column so the board can use the full window height */
 @media (min-width: 880px) and (min-height: 560px) {
-  .play {
-    --board: min(calc(100dvh - 92px), calc(100vw - 440px), 760px);
-    flex-direction: row; justify-content: center; align-items: flex-start; gap: 28px; padding: 4px 24px 24px;
+  .game, .play { --board: min(calc(100dvh - 32px), calc(100vw - 460px), 1000px); }
+  .game {
+    display: grid; grid-template-columns: max(var(--board), 270px) 380px; grid-template-rows: auto 1fr;
+    column-gap: 28px; justify-content: center; align-content: start; padding: 16px 24px;
   }
-  .side { width: 360px; gap: 14px; }
+  .play { display: contents; }
+  .topbar { grid-column: 2; grid-row: 1; max-width: none; margin: 0 0 6px; padding: 0; height: 52px; }
+  .board-wrap { grid-column: 1; grid-row: 1 / span 2; }
+  .side { grid-column: 2; grid-row: 2; width: 380px; gap: 14px; }
   .pad { grid-template-columns: repeat(3, 1fr) !important; }
   .pad .key { height: 74px !important; }
   .pad .kd { font-size: 32px !important; }

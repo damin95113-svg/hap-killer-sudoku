@@ -48,6 +48,7 @@ export function GameScreen({ game, setGame, settings, title, fav, favs, onFavs, 
   const [adBusy, setAdBusy] = useState(false);
   const [preview, setPreview] = useState<(() => void) | null>(null);
   const [tour, setTour] = useState<'game' | 'favorites' | 'hint' | null>(() => (!seenTut('game') ? 'game' : !seenTut('favorites') ? 'favorites' : null));
+  useEffect(() => { if (tour) markTut(tour); }, [tour]); // once per device, even if closed midway
   const paidKeys = useRef(new Set<string>());
   const isSeed = game.pid.startsWith('S-');
   const code = isSeed ? formatCode(game.pid.slice(2)) : '';

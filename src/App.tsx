@@ -58,6 +58,8 @@ export default function App() {
     const saved = load<Partial<Settings>>('settings', {});
     // v2 design: selecting a cell colours only that cell; older saves get the new calm default once
     if (load<number>('settingsVer', 1) < 2) { delete saved.highlightPeers; delete saved.highlightSame; save('settingsVer', 2); }
+    // v3: dark is the default look; people who never picked a theme move to it
+    if (load<number>('settingsVer', 1) < 3) { if (saved.theme === 'system') delete saved.theme; save('settingsVer', 3); }
     return { ...DEFAULT_SETTINGS, ...saved };
   });
   const [records, setRecords] = useState<Records>(() => loadRecords());
@@ -90,10 +92,16 @@ export default function App() {
     window.addEventListener('beforeinstallprompt', onBip);
     return () => window.removeEventListener('beforeinstallprompt', onBip);
   }, []);
+  // each guide shows once per device: it counts as seen as soon as it appears
+  useEffect(() => { if (tip) markTut(tip); }, [tip]);
+  useEffect(() => { if (onboarding) markTut('onboarding'); }, [onboarding]);
+  useEffect(() => { if (install) markTut('install'); }, [install]);
   useEffect(() => {
     const root = document.documentElement;
     if (settings.theme === 'system') delete root.dataset.theme;
     else root.dataset.theme = settings.theme;
+    const dark = settings.theme === 'dark' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#15171c' : '#f7f5f1'));
     save('settings', settings);
   }, [settings]);
 

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,8 +9,11 @@
     <meta property="og:title" content="HAP · Killer Sudoku" />
     <meta property="og:description" content="Killer sudoku with hints that teach. Daily puzzle, endless puzzles with share codes." />
     <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#f7f5f1" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#15171c" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#15171c" />
+    <script>
+      // dark by default; apply a saved choice before the first paint
+      try { var th = (JSON.parse(localStorage.getItem('hap.v1.settings') || '{}') || {}).theme; if (th === 'light') document.documentElement.dataset.theme = 'light'; else if (th === 'system') delete document.documentElement.dataset.theme; } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
