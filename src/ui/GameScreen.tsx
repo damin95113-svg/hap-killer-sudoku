@@ -57,7 +57,6 @@ export function GameScreen({ game, setGame, settings, title, fav, favs, onFavs, 
   const [menu, setMenu] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [hidden, setHidden] = useState(document.visibilityState === 'hidden');
-  const [, force] = useState(0);
 
   // ---- clock (kept outside history and outside the board's render path)
   const clock = useRef<{ base: number; since: number | null }>({ base: game.elapsed, since: null });
@@ -67,10 +66,6 @@ export function GameScreen({ game, setGame, settings, title, fav, favs, onFavs, 
     if (running) clock.current.since = Date.now();
     else if (clock.current.since) { clock.current.base += Date.now() - clock.current.since; clock.current.since = null; }
   }, [running]);
-  useEffect(() => {
-    const t = setInterval(() => force((x) => x + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
   useEffect(() => {
     const onVis = () => {
       setHidden(document.visibilityState === 'hidden');
@@ -261,7 +256,7 @@ export function GameScreen({ game, setGame, settings, title, fav, favs, onFavs, 
           <strong>{title}</strong>
           <span>{t.levels[game.level]} · {Math.round((filled / 81) * 100)}%{settings.mistakeCheck ? ` · ${t.game.mistakes(game.mistakes)}` : ''}{game.hints ? ` · ${t.game.hints(game.hints)}` : ''}</span>
         </div>
-        {settings.showTimer && <span className="timer" aria-label={t.game.timer}>{fmtTime(now())}</span>}
+        {settings.showTimer && <Timer now={now} label={t.game.timer} />}
         <button className={'icon-btn star' + (fav ? ' on' : '')} aria-label={fav ? t.game.favRemove : t.game.favAdd} aria-pressed={fav} onClick={toggleStar} data-tour="fav"><IconStar filled={fav} /></button>
         <button className="icon-btn" aria-label={paused ? t.game.resume : t.game.pause} onClick={() => setPaused((p) => !p)} disabled={game.won}>{paused ? <IconPlay /> : <IconPause />}</button>
         <div className="menu-wrap">
@@ -396,4 +391,14 @@ function hintKey(h: Hint): string {
   if (h.kind === 'logic') { const s = h.chain[0]; return `L${s.tech}:${JSON.stringify(s.place)}:${JSON.stringify(s.elims)}:${h.target?.cell}`; }
   if (h.kind === 'reveal') return `R${h.target.cell}`;
   return h.kind;
+}
+
+/** Ticks on its own so the rest of the game screen does not re-render every second. */
+function Timer({ now, label }: { now: () => number; label: string }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick((x) => x + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return <span className="timer" aria-label={label}>{fmtTime(now())}</span>;
 }

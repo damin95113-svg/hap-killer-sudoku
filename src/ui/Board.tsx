@@ -129,7 +129,25 @@ export const Board = memo(function Board(p: Props) {
     fills.push(f);
   }
 
+  const cursorOn = !ov && !p.readOnly && primary >= 0;
+  // appearing from nothing: fade in place instead of gliding from the last position
+  const wasOn = useRef(false);
+  const jump = cursorOn && !wasOn.current;
+  wasOn.current = cursorOn;
   return (
+    <div className="board-box">
+    {/* cell fills live in a lower layer; the selection cursor is an HTML layer so its glide runs on the compositor */}
+    <svg className="board-under" viewBox="-4 -4 908 908" aria-hidden="true">
+      <rect x={0} y={0} width={900} height={900} rx={14} style={{ fill: 'var(--cell)' }} />
+      {fills.map((f, i) => (f === 'var(--cell)' ? null : (
+        <rect key={i} x={colOf(i) * S} y={rowOf(i) * S} width={S} height={S} style={{ fill: f }} />
+      )))}
+      {!ov && !p.readOnly && sel.length > 1 && sel.map((c) => (
+        <rect key={'s' + c} x={colOf(c) * S + 2} y={rowOf(c) * S + 2} width={S - 4} height={S - 4} rx={10} className="sel-multi" />
+      ))}
+    </svg>
+    <div className={'sel-cursor' + (cursorOn ? '' : ' off') + (jump ? ' jump' : '')} aria-hidden="true"
+      style={{ transform: `translate(${(Math.max(primary, 0) % 9) * 104.1667}%, ${Math.floor(Math.max(primary, 0) / 9) * 104.1667}%)` }} />
     <svg
       ref={svgRef}
       className={'board' + (p.paused ? ' paused' : '')}
@@ -155,17 +173,6 @@ export const Board = memo(function Board(p: Props) {
       onPointerUp={() => (drag.current.active = false)}
       onPointerCancel={() => (drag.current.active = false)}
     >
-      <rect x={0} y={0} width={900} height={900} rx={14} style={{ fill: 'var(--cell)' }} />
-      {fills.map((f, i) => (f === 'var(--cell)' ? null : (
-        <rect key={i} x={colOf(i) * S} y={rowOf(i) * S} width={S} height={S} style={{ fill: f }} />
-      )))}
-      {!ov && !p.readOnly && sel.length > 1 && sel.map((c) => (
-        <rect key={'s' + c} x={colOf(c) * S + 2} y={rowOf(c) * S + 2} width={S - 4} height={S - 4} rx={10} className="sel-multi" />
-      ))}
-      {!ov && !p.readOnly && primary >= 0 && (
-        <rect x={2} y={2} width={S - 4} height={S - 4} rx={10} className="sel-cursor"
-          style={{ transform: `translate(${colOf(primary) * S}px, ${rowOf(primary) * S}px)` }} />
-      )}
       <GridLines />
       <g pointerEvents="none">
         {p.cages.map((_c, k) => (
@@ -223,5 +230,6 @@ export const Board = memo(function Board(p: Props) {
       )}
       {p.paused && <text x={450} y={460} className="paused-label">{t.game.paused}</text>}
     </svg>
+    </div>
   );
 });
