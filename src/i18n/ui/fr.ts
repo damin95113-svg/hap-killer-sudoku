@@ -287,6 +287,7 @@ const fr: Dict = {
   },
   tut: {
     stepOf: (k, n) => `${k} / ${n}`,
+    never: 'Ne plus afficher les tutoriels',
     onboarding: [
       { title: 'Bienvenue dans HAP', body: 'Le sudoku killer n’a aucun chiffre donné. Chaque indice est une somme.' },
       { title: 'Cages et sommes', body: 'Les cases d’une cage en pointillés font le petit nombre dans son coin, sans répéter de chiffre. Lignes, colonnes et régions contiennent toujours 1 à 9 une fois.' },

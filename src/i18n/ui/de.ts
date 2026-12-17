@@ -287,6 +287,7 @@ const de: Dict = {
   },
   tut: {
     stepOf: (k, n) => `${k} / ${n}`,
+    never: 'Keine Anleitungen mehr zeigen',
     onboarding: [
       { title: 'Willkommen bei HAP', body: 'Killer-Sudoku hat keine vorgegebenen Ziffern. Jeder Hinweis ist eine Summe.' },
       { title: 'Käfige und Summen', body: 'Die Felder in einem gestrichelten Käfig ergeben die kleine Zahl in seiner Ecke, und im Käfig wiederholt sich keine Ziffer. Zeilen, Spalten und Boxen enthalten weiterhin 1–9 genau einmal.' },

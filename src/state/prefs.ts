@@ -19,7 +19,9 @@ export function mergeFavs(a: Fav[], b: Fav[]): Fav[] {
 }
 
 export type TutKey = 'onboarding' | 'game' | 'hint' | 'daily' | 'favorites' | 'endless' | 'install';
-export const seenTut = (k: TutKey) => !!load<Record<string, boolean>>('tut', {})[k];
+export const seenTut = (k: TutKey) => { const s = load<Record<string, boolean>>('tut', {}); return !!(s[k] || s.off); };
+/** "Don't show tutorials again": remembered on this device until Settings → replay tutorials. */
+export const muteTuts = () => save('tut', { ...load<Record<string, boolean>>('tut', {}), off: true });
 export const markTut = (k: TutKey) => save('tut', { ...load<Record<string, boolean>>('tut', {}), [k]: true });
 export const resetTuts = () => save('tut', {});
 

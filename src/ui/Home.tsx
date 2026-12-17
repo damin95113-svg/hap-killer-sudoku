@@ -57,6 +57,7 @@ export function Home(p: Props) {
   const dateLabel = new Date().toLocaleDateString(lang, { month: 'short', day: 'numeric', weekday: 'short' });
   return (
     <div className="home">
+      <aside className="home-side">
       <header className="home-head">
         <Mark />
         <div>
@@ -64,8 +65,18 @@ export function Home(p: Props) {
           <p>{t.tagline}</p>
         </div>
       </header>
+      <nav className="home-nav">
+        <button onClick={p.onGuide}><IconBook /><span>{H.navGuide}</span></button>
+        <button onClick={p.onStats}><IconChart /><span>{H.navStats}</span></button>
+        {rankingsOn && <button onClick={p.onRanking}><IconTrophy /><span>{H.navRanking}</span></button>}
+        <button onClick={p.onFavorites}><IconStar /><span>{H.navFavorites}{p.favCount ? ` ${p.favCount}` : ''}</span></button>
+        <button onClick={p.onAccount} className={p.signedIn ? 'signed' : ''}><IconUser /><span>{H.navAccount}</span></button>
+        <button onClick={p.onSettings}><IconGear /><span>{H.navSettings}</span></button>
+      </nav>
+      </aside>
 
       <div className="home-grid">
+        <div className="home-top">
         {s && (
           <button className="card cont" onClick={p.onContinue}>
             <span className="cont-play"><IconPlay /></span>
@@ -76,6 +87,9 @@ export function Home(p: Props) {
           </button>
         )}
 
+        </div>
+
+        <div className="home-main">
         <button className={'card daily' + (dailyDone ? ' done' : '')} onClick={p.onDaily}>
           <span className="daily-icon"><IconCal /></span>
           <span className="cont-text">
@@ -93,6 +107,9 @@ export function Home(p: Props) {
           </button>
         )}
 
+        </div>
+
+        <div className="home-col">
         <section className="levels" aria-labelledby="h-new">
           <h2 id="h-new">{H.newGame}</h2>
           {[1, 2, 3, 4, 5].map((l) => {
@@ -100,7 +117,8 @@ export function Home(p: Props) {
             return (
               <button key={l} className={'level lv' + l} onClick={() => p.onLevel(l)}>
                 <span className="lv-pips" aria-hidden="true">{[1, 2, 3, 4, 5].map((k) => <i key={k} className={k <= l ? 'on' : ''} />)}</span>
-                <span className="lv-text"><strong>{t.levels[l]}</strong><small>{t.levelDesc[l]}</small></span>
+                <span className="lv-text"><strong>{t.levels[l]}</strong><small>{t.levelDesc[l]}</small>
+                  <span className="lv-bar" aria-hidden="true"><b style={{ width: total ? `${Math.min(100, (done / total) * 100)}%` : 0 }} /></span></span>
                 <span className="lv-prog">{total ? `${done}/${total}` : ''}</span>
               </button>
             );
@@ -134,16 +152,8 @@ export function Home(p: Props) {
             <IconDownload /><span>{H.install}</span>
           </button>
         )}
+        </div>
       </div>
-
-      <nav className="home-nav">
-        <button onClick={p.onGuide}><IconBook /><span>{H.navGuide}</span></button>
-        <button onClick={p.onStats}><IconChart /><span>{H.navStats}</span></button>
-        {rankingsOn && <button onClick={p.onRanking}><IconTrophy /><span>{H.navRanking}</span></button>}
-        <button onClick={p.onFavorites}><IconStar /><span>{H.navFavorites}{p.favCount ? ` ${p.favCount}` : ''}</span></button>
-        <button onClick={p.onAccount} className={p.signedIn ? 'signed' : ''}><IconUser /><span>{H.navAccount}</span></button>
-        <button onClick={p.onSettings}><IconGear /><span>{H.navSettings}</span></button>
-      </nav>
     </div>
   );
 }

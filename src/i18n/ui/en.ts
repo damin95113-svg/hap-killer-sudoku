@@ -294,6 +294,7 @@ const en = {
   },
   tut: {
     stepOf: (k: number, n: number) => `${k} / ${n}`,
+    never: "Don't show tutorials again",
     onboarding: [
       { title: 'Welcome to HAP', body: 'Killer sudoku has no given digits. Every clue is a sum.' },
       { title: 'Cages and sums', body: 'Cells inside a dotted cage add up to the small number in its corner, and a cage never repeats a digit. Rows, columns and boxes still hold 1–9 once.' },
