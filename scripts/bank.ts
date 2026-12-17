@@ -2,7 +2,7 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { mulberry32, randInt } from '../src/engine/core';
 import { generate } from '../src/engine/generator';
-import { LEVELS, classify } from './levels';
+import { LEVELS, classify } from '../src/engine/levels';
 const [wid, workers, quotaS, out] = process.argv.slice(2);
 const quota = quotaS.split(',').map(Number);
 const have = [0, 0, 0, 0, 0];

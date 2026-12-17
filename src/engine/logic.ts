@@ -1,9 +1,8 @@
 // Human-style logical solver. Every technique returns a Step that can be shown as a hint.
 import {
-  ALL, bit, popcount, digitsOf, firstDigit, combos, HOUSES, CELL_HOUSES, sees, rowOf, colOf, boxOf, houseName,
+  ALL, bit, popcount, digitsOf, firstDigit, combos, HOUSES, CELL_HOUSES, sees, rowOf, colOf, boxOf,
 } from './core';
 import type { Cage, CellDigit } from './types';
-import { josa, cellKo, cellsKo, digitsKo, comboKo } from './text';
 
 export type TechId =
   | 'nakedSingle' | 'hiddenSingle' | 'cageLastCell' | 'rule45' | 'cageCombo' | 'cageInHouse'
@@ -11,28 +10,28 @@ export type TechId =
   | 'nakedTriple' | 'hiddenTriple' | 'rule45sum' | 'cageConflict'
   | 'xWing' | 'swordfish' | 'xyWing';
 
-export interface TechInfo { id: TechId; name: string; tier: number; cost: number; }
+export interface TechInfo { id: TechId; tier: number; cost: number; }
 
 export const TECHS: Record<TechId, TechInfo> = {
-  nakedSingle: { id: 'nakedSingle', name: '유일 후보', tier: 1, cost: 1 },
-  hiddenSingle: { id: 'hiddenSingle', name: '유일 자리', tier: 1, cost: 1 },
-  cageLastCell: { id: 'cageLastCell', name: '케이지 마지막 칸', tier: 1, cost: 1 },
-  rule45: { id: 'rule45', name: '45의 법칙', tier: 1, cost: 2 },
-  cageCombo: { id: 'cageCombo', name: '케이지 조합', tier: 1, cost: 2 },
-  cageInHouse: { id: 'cageInHouse', name: '케이지 독점', tier: 1, cost: 3 },
-  rule45multi: { id: 'rule45multi', name: '45의 법칙 (여러 영역)', tier: 2, cost: 5 },
-  cageComboFull: { id: 'cageComboFull', name: '조합 배치 검사', tier: 2, cost: 5 },
-  lockedCandidates: { id: 'lockedCandidates', name: '줄·박스 교차', tier: 2, cost: 5 },
-  cagePointing: { id: 'cagePointing', name: '케이지 필수 숫자', tier: 2, cost: 6 },
-  nakedPair: { id: 'nakedPair', name: '네이키드 페어', tier: 2, cost: 6 },
-  hiddenPair: { id: 'hiddenPair', name: '히든 페어', tier: 2, cost: 8 },
-  nakedTriple: { id: 'nakedTriple', name: '네이키드 트리플', tier: 3, cost: 12 },
-  hiddenTriple: { id: 'hiddenTriple', name: '히든 트리플', tier: 3, cost: 14 },
-  rule45sum: { id: 'rule45sum', name: '45의 법칙 · 합/차 제약', tier: 3, cost: 14 },
-  cageConflict: { id: 'cageConflict', name: '케이지 조합 충돌', tier: 3, cost: 16 },
-  xWing: { id: 'xWing', name: 'X-윙', tier: 4, cost: 25 },
-  swordfish: { id: 'swordfish', name: '소드피시', tier: 4, cost: 35 },
-  xyWing: { id: 'xyWing', name: 'XY-윙', tier: 4, cost: 30 },
+  nakedSingle: { id: 'nakedSingle', tier: 1, cost: 1 },
+  hiddenSingle: { id: 'hiddenSingle', tier: 1, cost: 1 },
+  cageLastCell: { id: 'cageLastCell', tier: 1, cost: 1 },
+  rule45: { id: 'rule45', tier: 1, cost: 2 },
+  cageCombo: { id: 'cageCombo', tier: 1, cost: 2 },
+  cageInHouse: { id: 'cageInHouse', tier: 1, cost: 3 },
+  rule45multi: { id: 'rule45multi', tier: 2, cost: 5 },
+  cageComboFull: { id: 'cageComboFull', tier: 2, cost: 5 },
+  lockedCandidates: { id: 'lockedCandidates', tier: 2, cost: 5 },
+  cagePointing: { id: 'cagePointing', tier: 2, cost: 6 },
+  nakedPair: { id: 'nakedPair', tier: 2, cost: 6 },
+  hiddenPair: { id: 'hiddenPair', tier: 2, cost: 8 },
+  nakedTriple: { id: 'nakedTriple', tier: 3, cost: 12 },
+  hiddenTriple: { id: 'hiddenTriple', tier: 3, cost: 14 },
+  rule45sum: { id: 'rule45sum', tier: 3, cost: 14 },
+  cageConflict: { id: 'cageConflict', tier: 3, cost: 16 },
+  xWing: { id: 'xWing', tier: 4, cost: 25 },
+  swordfish: { id: 'swordfish', tier: 4, cost: 35 },
+  xyWing: { id: 'xyWing', tier: 4, cost: 30 },
 };
 
 export interface Step {
@@ -47,10 +46,33 @@ export interface Step {
   region: number[];
   /** Cells whose candidates this step relied on (for dependency pruning). */
   deps: number[];
-  title: string;
-  nudge: string;
-  detail: string;
+  /** Structured explanation, rendered per language by i18n/hints. */
+  m: Msg;
 }
+
+/** A region used by the 45 rule: a box, a band of rows/columns, or a block of boxes. */
+export interface RegionRef { kind: 'box' | 'rows' | 'cols' | 'boxes'; ids: number[]; houses: number }
+export interface EqInfo {
+  total: number; houses: number; insideSum: number; insideCount: number;
+  outSum: number; outCount: number; hasInnies: boolean; placed: number[];
+}
+export type Unit = { house: number } | { cageSum: number };
+export type Msg =
+  | { k: 'nakedSingle'; cell: number; d: number }
+  | { k: 'hiddenSingle'; house: number; d: number; cell: number }
+  | { k: 'cageLastCell'; cell: number; d: number; sum: number; others: number[] }
+  | { k: 'cageCombo'; sum: number; n: number; rem: number; partial: boolean; combos: number[]; union: number; unique: boolean }
+  | { k: 'cageInHouse'; sum: number; combos: number[]; req: number; house: number }
+  | { k: 'rule45'; region: RegionRef; eq: EqInfo; cell: number; d: number; outie: boolean; calc: string }
+  | { k: 'rule45sum'; region: RegionRef; eq: EqInfo; terms: { cell: number; coef: number }[]; c: number; allPlus: boolean }
+  | { k: 'cageComboFull'; sum: number; n: number; combos: number[] }
+  | { k: 'lockedCandidates'; house: number; house2: number; d: number; cells: number[] }
+  | { k: 'cagePointing'; sum: number; combos: number[]; d: number; cells: number[]; house: number }
+  | { k: 'nakedSubset'; n: number; unit: Unit; cells: number[]; digits: number }
+  | { k: 'hiddenSubset'; n: number; house: number; digits: number[]; cells: number[] }
+  | { k: 'cageConflict'; sumA: number; sumB: number; house: number; combosA: number[]; combosB: number[] }
+  | { k: 'fish'; n: number; d: number; byRow: boolean; lines: number[]; cover: number[] }
+  | { k: 'xyWing'; p: number; a: number; b: number; x: number; y: number; z: number };
 
 // ------------------------------------------------------------------ state
 
@@ -107,8 +129,8 @@ export class LogicGrid {
   }
 }
 
-const mk = (tech: TechId, p: Partial<Step>): Step => ({
-  tech, place: [], elims: [], cells: [], cages: [], region: [], deps: [], title: TECHS[tech].name, nudge: '', detail: '', ...p,
+const mk = (tech: TechId, p: Partial<Step> & { m: Msg }): Step => ({
+  tech, place: [], elims: [], cells: [], cages: [], region: [], deps: [], ...p,
 });
 
 function elimList(g: LogicGrid, cells: number[], mask: number): CellDigit[] {
@@ -120,16 +142,6 @@ function elimList(g: LogicGrid, cells: number[], mask: number): CellDigit[] {
   return out;
 }
 
-function describeElims(elims: CellDigit[]): string {
-  const byCell = new Map<number, number[]>();
-  for (const e of elims) {
-    if (!byCell.has(e.cell)) byCell.set(e.cell, []);
-    byCell.get(e.cell)!.push(e.digit);
-  }
-  const parts = [...byCell].map(([c, ds]) => `${cellKo(c)}(${digitsKo(ds.sort((a, b) => a - b))})`);
-  if (parts.length > 5) return `지울 후보: ${parts.slice(0, 5).join(', ')} 외 ${parts.length - 5}칸.`;
-  return `지울 후보: ${parts.join(', ')}.`;
-}
 
 
 // ------------------------------------------------------------------ T1
@@ -140,8 +152,7 @@ function nakedSingle(g: LogicGrid): Step | null {
     const d = firstDigit(g.cand[i]);
     return mk('nakedSingle', {
       place: [{ cell: i, digit: d }], cells: [i], deps: [i], region: [],
-      nudge: `후보가 하나만 남은 칸이 있어요.`,
-      detail: `${cellKo(i)}에는 ${d}만 들어갈 수 있어요. 같은 행·열·박스·케이지에 놓인 숫자와 이미 지운 후보를 빼면 ${josa(d, '이/가')} 유일하게 남아요.`,
+      m: { k: 'nakedSingle', cell: i, d },
     });
   }
   return null;
@@ -161,8 +172,7 @@ function hiddenSingle(g: LogicGrid): Step | null {
       if (n === 1) {
         return mk('hiddenSingle', {
           place: [{ cell: pos, digit: d }], cells: [pos], region: cells, deps: cells,
-          nudge: `${houseName(h)}에서 숫자 ${josa(d, '이/가')} 갈 수 있는 곳을 찾아보세요.`,
-          detail: `${houseName(h)}에는 1부터 9까지 한 번씩 들어가야 해요. 숫자 ${josa(d, '이/가')} 들어갈 수 있는 칸은 ${josa(cellKo(pos), '뿐이에요/뿐이에요')}. 따라서 ${cellKo(pos)} = ${d}.`,
+          m: { k: 'hiddenSingle', house: h, d, cell: pos },
         });
       }
     }
@@ -181,10 +191,7 @@ function cageLastCell(g: LogicGrid): Step | null {
     const others = cg.cells.filter((x) => x !== c).map((x) => g.val[x]);
     return mk('cageLastCell', {
       place: [{ cell: c, digit: d }], cells: [c], cages: [cg.id], deps: [],
-      nudge: `빈칸이 하나만 남은 케이지가 있어요.`,
-      detail: cg.cells.length === 1
-        ? `한 칸짜리 케이지의 합이 ${josa(cg.sum, '이에요/예요')}. 그러니 ${cellKo(c)} = ${d}.`
-        : `합 ${cg.sum} 케이지에 이미 ${others.join(', ')}${josa(others[others.length - 1], '이/가').slice(-1)} 놓여 있어요. 남은 칸은 ${cg.sum} − ${others.join(' − ')} = ${d}.`,
+      m: { k: 'cageLastCell', cell: c, d, sum: cg.sum, others },
     });
   }
   return null;
@@ -207,10 +214,6 @@ function basicCombos(g: LogicGrid, _cg: Cage, info: CageInfo): number[] {
   return combos(info.empty.length, info.rem).filter((m) => (m & info.placedMask) === 0 && (m & ~union) === 0);
 }
 
-function comboListKo(ms: number[], max = 6) {
-  const s = ms.slice(0, max).map((m) => comboKo(digitsOf(m))).join(', ');
-  return ms.length > max ? `${s} 외 ${ms.length - max}가지` : s;
-}
 
 function cageCombo(g: LogicGrid): Step | null {
   for (const cg of g.cages) {
@@ -222,15 +225,9 @@ function cageCombo(g: LogicGrid): Step | null {
     const elims = elimList(g, info.empty, ALL & ~union);
     if (!elims.length) continue;
     const unique = cs.length === 1;
-    const k = info.empty.length;
-    const head = info.placedMask
-      ? `합 ${cg.sum} 케이지의 남은 ${k}칸은 합이 ${josa(info.rem, '이에요/예요')}.`
-      : `${k}칸의 합이 ${josa(cg.sum, '인/인')} 케이지예요.`;
     return mk('cageCombo', {
-      title: unique ? '유일 조합' : '케이지 조합',
       elims, cells: info.empty, cages: [cg.id], deps: info.empty,
-      nudge: unique ? `숫자 조합이 하나뿐인 케이지가 있어요.` : `가능한 숫자 조합을 따져볼 케이지가 있어요.`,
-      detail: `${head} 서로 다른 숫자로 만들 수 있는 조합은 ${josa(comboListKo(cs), '뿐이에요/뿐이에요')}. 그러니 이 칸들에는 ${digitsKo(digitsOf(union))} 외의 숫자가 들어갈 수 없어요. ${describeElims(elims)}`,
+      m: { k: 'cageCombo', sum: cg.sum, n: info.empty.length, rem: info.rem, partial: info.placedMask !== 0, combos: cs, union, unique },
     });
   }
   return null;
@@ -255,11 +252,9 @@ function cageInHouse(g: LogicGrid): Step | null {
       const outside = HOUSES[h].filter((c) => !cg.cells.includes(c));
       const elims = elimList(g, outside, req);
       if (!elims.length) continue;
-      const rd = digitsOf(req);
       return mk('cageInHouse', {
         elims, cells: info.empty, cages: [cg.id], region: HOUSES[h], deps: info.empty,
-        nudge: `${houseName(h)} 안에 들어 있는 케이지가 어떤 숫자를 꼭 써야 하는지 보세요.`,
-        detail: `이 케이지(합 ${cg.sum})의 가능한 조합 ${comboListKo(cs)}에는 ${josa(digitsKo(rd), '이/가')} 항상 들어 있어요. 케이지의 빈칸이 모두 ${houseName(h)} 안에 있으니, ${houseName(h)}의 다른 칸에는 ${josa(digitsKo(rd), '이/가')} 올 수 없어요. ${describeElims(elims)}`,
+        m: { k: 'cageInHouse', sum: cg.sum, combos: cs, req, house: h },
       });
     }
   }
@@ -268,27 +263,26 @@ function cageInHouse(g: LogicGrid): Step | null {
 
 // ------------------------------------------------------------------ 45 rule
 
-interface Region { cells: number[]; inR: boolean[]; houses: number; name: string; single: boolean; }
+interface Region { cells: number[]; inR: boolean[]; houses: number; ref: RegionRef; single: boolean; }
 const REGIONS: Region[] = (() => {
   const out: Region[] = [];
-  const add = (cells: number[], houses: number, name: string, single: boolean) => {
+  const add = (cells: number[], houses: number, ref: Omit<RegionRef, 'houses'>, single: boolean) => {
     const inR = new Array<boolean>(81).fill(false);
     cells.forEach((c) => (inR[c] = true));
-    out.push({ cells, inR, houses, name, single });
+    out.push({ cells, inR, houses, ref: { ...ref, houses }, single });
   };
-  for (let b = 0; b < 9; b++) add(HOUSES[18 + b], 1, houseName(18 + b), true);
+  for (let b = 0; b < 9; b++) add(HOUSES[18 + b], 1, { kind: 'box', ids: [b] }, true);
   for (let len = 1; len <= 4; len++) {
     for (let s = 0; s + len <= 9; s++) {
       const rows: number[] = [], cols: number[] = [];
       for (let k = s; k < s + len; k++) { rows.push(...HOUSES[k]); cols.push(...HOUSES[9 + k]); }
-      const rn = len === 1 ? `${s + 1}행` : `${s + 1}~${s + len}행`;
-      const cn = len === 1 ? `${s + 1}열` : `${s + 1}~${s + len}열`;
-      add(rows, len, rn, len === 1);
-      add(cols, len, cn, len === 1);
+      const ids = Array.from({ length: len }, (_, k) => s + k);
+      add(rows, len, { kind: 'rows', ids }, len === 1);
+      add(cols, len, { kind: 'cols', ids }, len === 1);
     }
   }
   const boxes = (bs: number[]) => bs.flatMap((b) => HOUSES[18 + b]);
-  const bn = (bs: number[]) => bs.map((b) => b + 1).join('·') + '번 박스';
+  const bn = (bs: number[]) => ({ kind: 'boxes' as const, ids: bs });
   for (let br = 0; br < 3; br++) for (let bc = 0; bc < 3; bc++) {
     const b = br * 3 + bc;
     if (bc < 2) add(boxes([b, b + 1]), 2, bn([b, b + 1]), false);
@@ -301,12 +295,12 @@ const REGIONS: Region[] = (() => {
 interface Term { cell: number; coef: 1 | -1; }
 interface Equation {
   region: Region; terms: Term[]; constant: number; pure: boolean;
-  insideCages: number[]; partialCages: number[]; insideSum: number; text: string;
+  insideCages: number[]; partialCages: number[]; insideSum: number; info: EqInfo;
   total: number; outSums: number[]; placedIn: number[]; placedOut: number[];
 }
 
 /** Arithmetic for a single unknown, e.g. "45 − 38 = 7". */
-function calcSingle(eq: Equation, d: number): string {
+function calcSingle(eq: Equation): string {
   const xs: string[] = [];
   const push = (sign: '+' | '−', v: number) => xs.push(xs.length ? `${sign} ${v}` : sign === '−' ? `−${v}` : `${v}`);
   if (eq.terms[0].coef === 1) {
@@ -322,17 +316,9 @@ function calcSingle(eq: Equation, d: number): string {
     eq.placedIn.forEach((v) => push('+', v));
     eq.placedOut.forEach((v) => push('−', v));
   }
-  return `${cellKo(eq.terms[0].cell)} = ${xs.join(' ')} = ${d}`;
+  return xs.join(' ');
 }
 
-/** Equation text with positive terms first, e.g. "3행 4열 + 3행 5열 − 4행 1열 = 9". */
-function eqString(eq: Equation): string {
-  let terms = [...eq.terms].sort((a, b) => b.coef - a.coef);
-  let c = eq.constant;
-  if (terms[0].coef === -1) { terms = terms.map((t) => ({ ...t, coef: -t.coef as 1 | -1 })); c = -c; }
-  const lhs = terms.map((t, k) => `${k === 0 ? '' : t.coef === 1 ? ' + ' : ' − '}${cellKo(t.cell)}`).join('');
-  return `${lhs} = ${c}`;
-}
 
 /** Build innie/outie equations for a region (unknown terms only; placed values folded into constant). */
 function equations(g: LogicGrid, R: Region): Equation[] {
@@ -377,20 +363,14 @@ function equations(g: LogicGrid, R: Region): Equation[] {
     const key = unk.map((t) => t.cell * t.coef).sort().join(',') + '=' + constant;
     if (seen.has(key)) continue;
     seen.add(key);
-    // explanation
-    const parts: string[] = [];
-    const suffix = R.houses > 1 ? `(45×${R.houses})` : '';
-    parts.push(`${josa(R.name, '은/는')} 합이 ${josa(total, '이에요/예요').replace(String(total), String(total) + suffix)}.`);
-    parts.push(inside.length ? `이 안에 완전히 들어간 케이지들의 합은 ${josa(insideSum, '이에요/예요')}.` : `이 안에 완전히 들어간 케이지는 없어요.`);
-    if (usedOut.length) {
-      const os = usedOut.reduce((s, c) => s + c.sum, 0);
-      parts.push(`걸쳐 있는 케이지${usedOut.length > 1 ? '들' : ''}(합 ${os})까지 통째로 더하면, 영역 밖으로 삐져나온 칸(아웃니)만큼 넘쳐요.`);
-    }
-    if (terms.some((t) => t.coef === 1)) parts.push(`안쪽으로 걸친 칸(이니)이 나머지를 채워요.`);
-    if (placedIn.length || placedOut.length) parts.push(`이미 놓인 숫자 ${[...placedIn, ...placedOut].join(', ')}도 반영해요.`);
+    const info: EqInfo = {
+      total, houses: R.houses, insideSum, insideCount: inside.length,
+      outSum: usedOut.reduce((a, c) => a + c.sum, 0), outCount: usedOut.length,
+      hasInnies: terms.some((t) => t.coef === 1), placed: [...placedIn, ...placedOut],
+    };
     out.push({
       region: R, terms: unk, constant, pure: rep !== 'mix' || pure,
-      insideCages: inside.map((c) => c.id), partialCages: partial.map((p) => p.cg.id), insideSum, text: parts.join(' '),
+      insideCages: inside.map((c) => c.id), partialCages: partial.map((p) => p.cg.id), insideSum, info,
       total, outSums: usedOut.map((c) => c.sum), placedIn, placedOut,
     });
   }
@@ -406,12 +386,10 @@ function rule45Single(g: LogicGrid, singleOnly: boolean): Step | null {
       const t = eq.terms[0];
       const d = t.coef * eq.constant;
       if (d < 1 || d > 9 || !(g.cand[t.cell] & bit(d))) continue;
-      const kind = t.coef === 1 ? '이니(안쪽에 걸친 칸)' : '아웃니(밖으로 삐져나온 칸)';
       return mk(singleOnly ? 'rule45' : 'rule45multi', {
         place: [{ cell: t.cell, digit: d }], cells: [t.cell], region: R.cells,
         cages: [...eq.insideCages, ...eq.partialCages], deps: [],
-        nudge: `${josa(R.name, '을/를')} 45의 법칙으로 계산해 보세요. ${kind} 하나가 정해져요.`,
-        detail: `${eq.text} 계산: ${calcSingle(eq, d)}.`,
+        m: { k: 'rule45', region: R.ref, eq: eq.info, cell: t.cell, d, outie: t.coef === -1, calc: calcSingle(eq) },
       });
     }
   }
@@ -463,8 +441,7 @@ function cageComboFull(g: LogicGrid): Step | null {
     if (!elims.length) continue;
     return mk('cageComboFull', {
       elims, cells: info.empty, cages: [cg.id], deps: info.empty,
-      nudge: `케이지 하나의 조합을 각 칸의 후보와 맞춰 보세요.`,
-      detail: `합 ${cg.sum} 케이지의 빈칸 ${info.empty.length}개에 현재 후보로 실제 채울 수 있는 조합은 ${josa(comboListKo(a.combos), '이에요/예요')}. 각 칸에 숫자를 하나씩 배치해 보면, 어떤 배치에도 쓰이지 않는 후보가 있어요. ${describeElims(elims)}`,
+      m: { k: 'cageComboFull', sum: cg.sum, n: info.empty.length, combos: a.combos },
     });
   }
   return null;
@@ -482,8 +459,7 @@ function lockedCandidates(g: LogicGrid): Step | null {
         if (!elims.length) continue;
         return mk('lockedCandidates', {
           elims, cells: pos, region: HOUSES[h], deps: HOUSES[h],
-          nudge: `${houseName(h)}에서 숫자 ${josa(d, '이/가')} 갈 수 있는 자리를 보세요.`,
-          detail: `${houseName(h)}에서 숫자 ${josa(d, '은/는')} ${cellsKo(pos)} 중 한 곳에 들어가야 해요. 이 칸들은 모두 ${houseName(h2)}에도 속하니, ${houseName(h2)}의 나머지 칸에는 ${josa(d, '이/가')} 올 수 없어요. ${describeElims(elims)}`,
+          m: { k: 'lockedCandidates', house: h, house2: h2, d, cells: pos },
         });
       }
     }
@@ -505,8 +481,7 @@ function cagePointing(g: LogicGrid): Step | null {
         if (!elims.length) continue;
         return mk('cagePointing', {
           elims, cells: pos, cages: [cg.id], region: HOUSES[h], deps: info.empty,
-          nudge: `합 ${cg.sum} 케이지가 반드시 써야 하는 숫자가 있어요.`,
-          detail: `합 ${cg.sum} 케이지의 가능한 조합(${comboListKo(a.combos)})에는 모두 ${josa(d, '이/가')} 들어 있어요. 그런데 케이지 안에서 ${josa(d, '이/가')} 갈 수 있는 칸(${cellsKo(pos)})은 모두 ${houseName(h)}에 있어요. 그러니 ${houseName(h)}의 다른 칸에는 ${josa(d, '이/가')} 올 수 없어요. ${describeElims(elims)}`,
+          m: { k: 'cagePointing', sum: cg.sum, combos: a.combos.map((x) => x | info.placedMask), d, cells: pos, house: h },
         });
       }
     }
@@ -525,9 +500,9 @@ function* kSubsets<T>(arr: T[], k: number, start = 0, acc: T[] = []): Generator<
 
 function nakedSubset(g: LogicGrid, n: number): Step | null {
   const tech: TechId = n === 2 ? 'nakedPair' : 'nakedTriple';
-  const units: { cells: number[]; name: string; cage?: number }[] = [
-    ...HOUSES.map((cells, h) => ({ cells, name: houseName(h) })),
-    ...g.cages.filter((c) => c.cells.length > n).map((c) => ({ cells: c.cells, name: `합 ${c.sum} 케이지`, cage: c.id })),
+  const units: { cells: number[]; unit: Unit; cage?: number }[] = [
+    ...HOUSES.map((cells, h) => ({ cells, unit: { house: h } })),
+    ...g.cages.filter((c) => c.cells.length > n).map((c) => ({ cells: c.cells, unit: { cageSum: c.sum }, cage: c.id })),
   ];
   for (const u of units) {
     const empty = u.cells.filter((c) => !g.val[c]);
@@ -540,8 +515,7 @@ function nakedSubset(g: LogicGrid, n: number): Step | null {
       if (!elims.length) continue;
       return mk(tech, {
         elims, cells: sub, region: u.cells, cages: u.cage !== undefined ? [u.cage] : [], deps: sub,
-        nudge: `${u.name}에서 후보가 ${n}개로 똑같이 묶인 칸 ${n}개를 찾아보세요.`,
-        detail: `${cellsKo(sub)}의 후보는 ${digitsKo(digitsOf(m))}뿐이에요. ${n}칸에 숫자 ${n}개이니 이 숫자들은 이 칸들이 나눠 가져요. ${u.name}의 다른 칸에서 ${josa(digitsKo(digitsOf(m)), '을/를')} 지울 수 있어요. ${describeElims(elims)}`,
+        m: { k: 'nakedSubset', n, unit: u.unit, cells: sub, digits: m },
       });
     }
   }
@@ -567,8 +541,7 @@ function hiddenSubset(g: LogicGrid, n: number): Step | null {
       if (!elims.length) continue;
       return mk(tech, {
         elims, cells: sub, region: cells, deps: cells,
-        nudge: `${houseName(h)}에서 숫자 ${digitsKo(ds)}의 자리를 보세요.`,
-        detail: `${houseName(h)}에서 숫자 ${josa(digitsKo(ds), '은/는')} ${cellsKo(sub)}에만 들어갈 수 있어요. ${n}개 숫자가 ${n}칸을 차지하므로 이 칸들의 다른 후보는 지울 수 있어요. ${describeElims(elims)}`,
+        m: { k: 'hiddenSubset', n, house: h, digits: ds, cells: sub },
       });
     }
   }
@@ -604,10 +577,13 @@ function rule45Sum(g: LogicGrid, maxCells = 4): Step | null {
       cells.forEach((c, j) => digitsOf(g.cand[c] & ~poss[j]).forEach((d) => elims.push({ cell: c, digit: d })));
       if (!elims.length) continue;
       const allPlus = eq.terms.every((t) => t.coef === 1) || eq.terms.every((t) => t.coef === -1);
+      // positive terms first; flip if all negative
+      let terms = [...eq.terms].sort((a, b) => b.coef - a.coef).map((t) => ({ cell: t.cell, coef: t.coef as number }));
+      let c = eq.constant;
+      if (terms[0].coef === -1) { terms = terms.map((t) => ({ ...t, coef: -t.coef })); c = -c; }
       return mk('rule45sum', {
         elims, cells, region: R.cells, cages: [...eq.insideCages, ...eq.partialCages], deps: cells,
-        nudge: `${josa(R.name, '을/를')} 45의 법칙으로 계산하면 ${n}칸에 대한 ${allPlus ? '합' : '차'} 조건이 생겨요.`,
-        detail: `${eq.text} 식: ${eqString(eq)}. 이 식을 만족하도록 각 칸의 후보를 맞춰 보면(같은 줄·박스·케이지 칸은 서로 다른 숫자), 쓸 수 없는 후보가 있어요. ${describeElims(elims)}`,
+        m: { k: 'rule45sum', region: R.ref, eq: eq.info, terms, c, allPlus },
       });
     }
   }
@@ -633,8 +609,7 @@ function cageConflict(g: LogicGrid): Step | null {
       if (!elims.length || !aA.combos.length) continue;
       return mk('cageConflict', {
         elims, cells: infoA.empty, cages: [A.id, B.id], region: HOUSES[hs[0]], deps: [...infoA.empty, ...B.cells.filter((c) => !g.val[c])],
-        nudge: `${houseName(hs[0])} 안에 함께 있는 두 케이지의 조합을 비교해 보세요.`,
-        detail: `합 ${A.sum} 케이지와 합 ${B.sum} 케이지는 모두 ${houseName(hs[0])} 안에 있어서 같은 숫자를 쓸 수 없어요. 합 ${B.sum} 케이지의 조합(${comboListKo(fullB)}) 중 적어도 하나와 함께 쓸 수 있는 합 ${A.sum} 케이지의 조합은 ${josa(comboListKo(aA.combos.map((m) => m | infoA.placedMask)), '뿐이에요/뿐이에요')}. ${describeElims(elims)}`,
+        m: { k: 'cageConflict', sumA: A.sum, sumB: B.sum, house: hs[0], combosA: aA.combos.map((m) => m | infoA.placedMask), combosB: fullB },
       });
     }
   }
@@ -667,12 +642,9 @@ function fish(g: LogicGrid, n: number): Step | null {
         const elims = elimList(g, elimCells, b);
         if (!elims.length) continue;
         const baseCells = sub.flatMap((s) => s.pos.map((p) => (byRow ? s.line * 9 + p : p * 9 + s.line)));
-        const ln = (l: number) => (byRow ? `${l + 1}행` : `${l + 1}열`);
-        const cn = (x: number) => (byRow ? `${x + 1}열` : `${x + 1}행`);
         return mk(tech, {
           elims, cells: baseCells, region: sub.flatMap((s) => HOUSES[byRow ? s.line : 9 + s.line]), deps: sub.flatMap((s) => HOUSES[byRow ? s.line : 9 + s.line]),
-          nudge: `숫자 ${josa(d, '이/가')} 들어갈 자리가 ${n}줄에서 똑같이 ${n}곳으로 정렬돼 있어요.`,
-          detail: `${sub.map((s) => ln(s.line)).join(', ')}에서 숫자 ${josa(d, '은/는')} ${[...cover].sort().map(cn).join(', ')} 위에만 올 수 있어요. ${n}줄에 각각 하나씩 ${josa(d, '이/가')} 들어가야 하니 ${[...cover].sort().map(cn).join(', ')}의 ${d}${josa(String(d), '은/는').slice(-1)} 모두 이 ${n}줄이 차지해요. 그 열들의 다른 칸에서는 ${josa(d, '을/를')} 지울 수 있어요. ${describeElims(elims)}`.replace('그 열들', byRow ? '그 열들' : '그 행들'),
+          m: { k: 'fish', n, d, byRow, lines: sub.map((s) => s.line), cover: [...cover].sort((a, b) => a - b) },
         });
       }
     }
@@ -697,8 +669,7 @@ function xyWing(g: LogicGrid): Step | null {
         if (!elims.length) continue;
         return mk('xyWing', {
           elims, cells: [p, a, b], deps: [p, a, b],
-          nudge: `후보가 두 개뿐인 세 칸이 날개 모양으로 연결돼 있어요.`,
-          detail: `중심은 ${cellKo(p)}(후보 ${x}·${y})이고, 날개는 ${cellKo(a)}(후보 ${x}·${z})과 ${cellKo(b)}(후보 ${y}·${z})이에요. 중심이 ${josa(x, '이면/면')} ${cellKo(a)} = ${z}, 중심이 ${josa(y, '이면/면')} ${cellKo(b)} = ${z}. 어느 쪽이든 ${z}${josa(String(z), '이/가').slice(-1)} 양 날개 중 하나에 들어가니, 두 날개를 모두 보는 칸에서 ${josa(z, '을/를')} 지울 수 있어요. ${describeElims(elims)}`,
+          m: { k: 'xyWing', p, a, b, x, y, z },
         });
       }
     }
