@@ -216,6 +216,7 @@ export default function App() {
       if (!h) return;
       if (h.startsWith('p-') && startCode(h.slice(2))) { setOnboarding(false); history.replaceState(null, '', location.pathname + location.search); }
       else if (h === 'daily') { setOnboarding(false); void startDaily(); history.replaceState(null, '', location.pathname + location.search); }
+      else if (/^play-[1-5]$/.test(h)) { setOnboarding(false); void startLevel(Number(h[5])); history.replaceState(null, '', location.pathname + location.search); }
     };
     try { open(); } catch { /* sandboxed */ }
     window.addEventListener('hashchange', open);

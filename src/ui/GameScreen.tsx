@@ -229,17 +229,20 @@ export function GameScreen({ game, setGame, settings, title, fav, favs, onFavs, 
     if (!seenTut('favorites')) markTut('favorites');
   };
   const copyCode = async () => {
-    const ok = await copyText(`${code}\n${siteUrl()}#p-${code}`);
+    const ok = await copyText(`${code}\n${siteUrl()}${siteUrl() ? '?ref=code' : ''}#p-${code}`);
     toast(ok ? t.game.codeCopied(code) : code);
   };
   const onShare = async () => {
     const time = fmtTime(game.elapsed);
     const base = siteUrl();
+    const ref = base ? base + '?ref=share' : '';
+    // spoiler-free difficulty strip, Wordle style
+    const strip = '🟦'.repeat(game.level) + '⬜'.repeat(5 - game.level);
     const [text, url] = game.daily
-      ? [t.share.daily(dayIndex(game.daily) + 1, time, game.hints, game.mistakes), base ? base + '#daily' : '']
+      ? [`${t.share.daily(dayIndex(game.daily) + 1, time, game.hints, game.mistakes)}\n${strip}`, ref ? ref + '#daily' : '']
       : isSeed
-        ? [t.share.seed(t.levels[game.level], code, time), base ? `${base}#p-${code}` : '']
-        : [t.share.level(title, time), base];
+        ? [t.share.seed(t.levels[game.level], code, time), ref ? `${ref}#p-${code}` : '']
+        : [`${t.share.level(title, time)}\n${strip}`, ref];
     const r = await shareText(text, url || undefined);
     if (r === 'copied') toast(t.game.shared);
   };
