@@ -2,21 +2,26 @@
 
 코드는 키가 없으면 해당 기능만 꺼진 채로 동작합니다. 아래 순서대로 계정을 만들고 키를 `.env.production`(웹)과 `.env.app`(스토어 앱)에 넣으면 됩니다. 키 목록은 `.env.example`에 있어요.
 
-비용 요약: 웹 호스팅 0원, Supabase 무료(월 5만 MAU까지), 도메인 연 1~2만 원, Google Play 개발자 25달러(1회), Apple 개발자 연 99달러.
+비용 요약: 웹 호스팅 0원(무료 주소 `*.pages.dev`), Supabase 무료(월 5만 MAU까지), 도메인은 광고를 붙일 때 연 1~2만 원, Google Play 개발자 25달러(1회), Apple 개발자 연 99달러.
 
 ## 0. 이름과 시장
 
 - 스토어 제목: 해외 `HAP: Killer Sudoku`, 한국 `합: 킬러 스도쿠`
 - 언어: 영어(기본), 한국어, 일본어, 독일어, 프랑스어, 스페인어. 기기 언어를 따라가고 설정에서 바꿀 수 있어요.
-- 1차 마케팅: 미국·영국·캐나다·호주(영어), 2차: 일본·독일·한국
+- 1차 마케팅: 무료 주소로 한국 커뮤니티(GeekNews, 디스콰이엇) → Reddit r/sudoku·r/WebGames → 일본 X(キラーナンプレ) → Show HN
+- 링크 미리보기 이미지: `public/og/og-<언어>.png` (다시 만들기: `npm run build && npx vite preview --port 4173` 후 `node scripts/og.cjs`)
 
-## 1. 도메인과 웹 배포 (무료)
+## 1. 웹 배포 (무료 주소 먼저, 도메인은 나중에)
 
-1. 도메인 구입 (예: `hapsudoku.app`). AdSense와 `ads.txt`에 자기 도메인이 필요해요.
-2. Cloudflare Pages → Create project → 이 GitHub 저장소 연결
-   - Build command: `npm run build` · Output: `dist` · 환경 변수: `NODE_VERSION=22` + `.env.example`의 `VITE_*` 값
-3. Custom domain 연결 후 `.env.production`의 `VITE_SITE_URL`을 그 주소로 설정 (공유 링크에 쓰여요).
-4. `https://도메인/privacy.html`, `https://도메인/terms.html`의 노란색 `[ ]` 칸(운영자 이름, 이메일, 시행일, Supabase 리전)을 채워서 커밋.
+1. PR을 main에 병합 (Cloudflare는 main을 실제 사이트로 배포해요).
+2. Cloudflare → Workers & Pages → Create → Pages → Import an existing Git repository → 이 저장소 선택
+   - Project name: `hap-sudoku` → 주소 `https://hap-sudoku.pages.dev/`
+   - Framework preset: None · Build command: `npm run build` · Output: `dist`
+   - 환경 변수: `NODE_VERSION=22`, `VITE_SITE_URL=https://hap-sudoku.pages.dev/` (+ 나중에 `.env.example`의 다른 `VITE_*` 값)
+   - `VITE_SITE_URL`이 있으면 링크 미리보기 이미지 주소, `sitemap.xml`, 언어별 소개 페이지(`/ko/`, `/ja/` …)의 대표 주소가 채워져요.
+3. 같은 프로젝트에서 Web Analytics 켜기 (쿠키 없는 무료 방문자 통계).
+4. 나중에 도메인을 사면(AdSense와 `ads.txt`에 필요) Custom domain에 연결하고 `VITE_SITE_URL`만 새 주소로 바꿔 다시 배포.
+5. `https://주소/privacy.html`, `https://주소/terms.html`의 노란색 `[ ]` 칸(운영자 이름, 이메일, 시행일, Supabase 리전)을 채워서 커밋.
 
 ## 2. Supabase (로그인·동기화·랭킹, 무료)
 

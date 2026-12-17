@@ -31,6 +31,11 @@ const HINTS: Record<Lang, HintLang> = { en: hEn, ko: hKo, ja: hJa, de: hDe, fr: 
 export function detectLang(): Lang {
   const saved = load<Lang | null>('lang', null);
   if (saved && saved in DICTS) return saved;
+  // landing pages link with ?lang=xx; it beats the browser's language, a choice made in settings beats it
+  try {
+    const q = new URLSearchParams(location.search).get('lang');
+    if (q && q in DICTS) return q as Lang;
+  } catch { /* no location */ }
   const prefs = (typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : []) as readonly string[];
   for (const p of prefs) {
     const c = p.toLowerCase().slice(0, 2);
