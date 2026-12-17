@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { GameScreen } from './ui/GameScreen';
+import { GameScreen, type WinRank } from './ui/GameScreen';
 import { Home } from './ui/Home';
 import { Guide } from './ui/Guide';
 import { Stats } from './ui/Stats';
@@ -12,8 +12,8 @@ import { GenOverlay, InstallSheet, Onboarding, TipSheet, isStandalone, type Inst
 import { useToast } from './ui/Toast';
 import { useI18n } from './i18n';
 import { titleOf } from './lib/title';
-import { dailyPuzzle, decode, loadLevel, todayKey, DAILY_LEVEL } from './data/bank';
-import { loadPuzzle } from './data/puzzles';
+import { dailyPuzzle, decode, loadLevel, todayKey } from './data/bank';
+import { levelOfPid, loadPuzzle } from './data/puzzles';
 import { encodeSeed, parseCode, randomSeed } from './engine/seedCode';
 import { generateSeeded } from './engine/genClient';
 import { DEFAULT_SETTINGS, newGame, type Game, type Settings } from './state/game';
@@ -74,6 +74,8 @@ export default function App() {
   const installEvt = useRef<InstallEvent | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [syncedAt, setSyncedAt] = useState<number | null>(null);
+  const [winRank, setWinRank] = useState<WinRank | null>(null);
+  const [boardPid, setBoardPid] = useState<string | null>(null);
 
   // ---------------------------------------------------------------- boot
   useEffect(() => { dailyPuzzle(todayKey()).then(setDaily).catch(() => {}); }, []);
@@ -134,7 +136,8 @@ export default function App() {
     save('game', g);
     setRecords((r) => recordStart(r, g.level));
     setScreen('game');
-    if (g.daily && session) void cloud.startDaily(g.daily, g.level).catch(() => {});
+    setWinRank(null);
+    if (session) void cloud.startRun(g.pid).catch(() => {});
   };
 
   const generating = async (level: number, run: (cb: (a: number) => void) => Promise<Puzzle>) => {
@@ -226,7 +229,24 @@ export default function App() {
     const r = recordWin(records, g);
     setRecords(r);
     push(r, favs);
-    if (g.daily && session) void cloud.submitDaily(g.daily, g.elapsed, g.hints, g.mistakes).catch(() => {});
+    void rankWin(g);
+  };
+  // world ranking for the finished run: submit when signed in, otherwise show where it would land
+  const rankWin = async (g: Game) => {
+    if (!cloud.rankingsOn) return;
+    if (g.hints > 0) { setWinRank({ kind: 'hints' }); return; }
+    try {
+      if (session) {
+        const r = await cloud.submitRun(g.pid, g.elapsed, g.hints, g.mistakes, g.solution);
+        cloud.invalidateBoards();
+        if (r.status === 'ok') setWinRank({ kind: 'ok', rank: r.rank, total: r.total, points: r.points, best: r.improved && !r.first, pending: r.pending });
+        else if (r.status === 'hints') setWinRank({ kind: 'hints' });
+        else setWinRank({ kind: 'not' });
+      } else {
+        const r = await cloud.rankFor(g.pid, g.elapsed);
+        setWinRank({ kind: 'guest', rank: r.rank, total: r.total });
+      }
+    } catch { /* offline: no ranking line */ }
   };
   const afterWin = async (then: () => void) => {
     await interstitialAfterWin();
@@ -252,7 +272,7 @@ export default function App() {
           onContinue={() => setScreen('game')}
           onLevel={startLevel} onDaily={startDaily} onEndless={startEndless} onCode={startCode}
           onGuide={() => go('guide')} onStats={() => go('stats')} onFavorites={() => go('favorites')}
-          onAccount={() => go('account')} onSettings={() => setShowSettings(true)}
+          onAccount={() => go('account')} onRanking={() => { setBoardPid(null); go('board'); }} onSettings={() => setShowSettings(true)}
           onInstall={!isNative && !isStandalone() ? () => setInstall(true) : undefined}
         />
       )}
@@ -266,7 +286,9 @@ export default function App() {
           onWin={onWin}
           onHome={() => void afterWin(() => setScreen('home'))}
           onNext={() => void afterWin(() => nextPuzzle(game))}
-          onLeaderboard={() => void afterWin(() => go('board'))}
+          winRank={winRank}
+          onLeaderboard={() => { setBoardPid(game.pid); if (game.won) void afterWin(() => go('board')); else go('board'); }}
+          onSignIn={() => void afterWin(() => go('account'))}
           onOpenSettings={() => setShowSettings(true)}
           onOpenGuide={() => go('guide')}
           persist={persist}
@@ -281,8 +303,9 @@ export default function App() {
         <Account session={session} syncedAt={syncedAt} onSync={() => sync(session)} onBack={() => setScreen(back === 'account' ? 'home' : back)} />
       )}
       {screen === 'board' && (
-        <Leaderboard day={today} level={DAILY_LEVEL[new Date().getDay()]} session={session}
-          onSignIn={() => go('account')} onBack={() => setScreen('home')} />
+        <Leaderboard pid={boardPid ?? 'D-' + today}
+          puzzleTitle={boardPid ? titleOf({ pid: boardPid, level: levelOfPid(boardPid), daily: boardPid.startsWith('D-') ? boardPid.slice(2) : undefined }, t) : t.game.titleDaily}
+          session={session} onSignIn={() => go('account')} onBack={() => setScreen(back === 'board' ? 'home' : back)} />
       )}
 
       {showSettings && <SettingsSheet s={settings} onChange={setSettings} onClose={() => setShowSettings(false)}

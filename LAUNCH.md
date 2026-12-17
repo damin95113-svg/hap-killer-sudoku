@@ -26,15 +26,17 @@
 ## 2. Supabase (로그인·동기화·랭킹, 무료)
 
 1. supabase.com에서 프로젝트 생성 (리전: 아시아는 Tokyo, 미국 중심이면 us-east)
-2. SQL Editor에 `supabase/migrations/0001_init.sql` 전체를 붙여 넣고 Run
+2. SQL Editor에 `supabase/migrations/`의 `0001_init.sql` → `0002_rankings.sql` → `0003_known_solutions.sql`을 순서대로 붙여 넣고 각각 Run (랭킹: 퍼즐별 타임어택, 주간·전체 점수)
+   - 선택: Database → Extensions에서 `pg_cron`을 켜고 `select cron.schedule('hap-prune', '0 4 * * *', 'select public.prune_runs()');` 실행 (혼자만 푼 오래된 무한 퍼즐 기록 정리)
+   - 퍼즐 은행을 바꾸면 `npx tsx scripts/known-solutions.ts`로 `0003`을 다시 만들고 실행
 3. Authentication → URL Configuration
-   - Site URL: `https://도메인/`
-   - Redirect URLs: `https://도메인/`, `app.hapsudoku://auth`
+   - Site URL: `https://hap-sudoku.pages.dev/` (도메인을 사면 그 주소)
+   - Redirect URLs: `https://hap-sudoku.pages.dev/`, `app.hapsudoku://auth`
 4. Authentication → Providers
    - Google: Google Cloud Console에서 OAuth 클라이언트(웹) 생성, 승인된 리디렉션 URI에 Supabase가 보여주는 callback URL 입력
    - Apple(앱 출시 시 필수: 구글 로그인을 넣으면 iOS 심사에서 Apple 로그인도 요구해요): Apple Developer에서 Services ID + Key 생성 후 입력. 웹 전용으로 먼저 낼 때는 `VITE_AUTH_APPLE=0`
    - 이메일 링크 로그인은 기본 메일 발송이 시간당 몇 통으로 제한돼요. 쓰려면 SMTP(Resend 무료 등)를 연결하고 `VITE_AUTH_EMAIL=1`
-5. Project Settings → API에서 URL과 anon key를 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`에 넣기
+5. Project Settings → API에서 URL과 anon key를 Cloudflare Pages 환경 변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`에 넣고 다시 배포. 랭킹에 이름을 올리려면 로그인이 필요해서, Google 로그인(4번)까지 켜야 랭킹이 실제로 채워져요.
 6. GitHub 저장소 Settings → Secrets → Actions에 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL` 등록
    - `supabase-keepalive` 워크플로가 3일마다 접속해서 무료 프로젝트가 7일 휴면으로 멈추지 않게 해요.
    - `supabase-backup` 워크플로가 매주 DB를 덤프해 90일 보관해요 (무료 플랜엔 백업이 없어요).
