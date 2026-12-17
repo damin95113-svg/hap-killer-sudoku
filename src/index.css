@@ -530,3 +530,31 @@ html.has-banner .game { padding-top: var(--banner-h, 0px); }
   .combo .chips::-webkit-scrollbar { display: none; }
   .combo .chip { flex: none; }
 }
+
+/* ======================================================= world rankings */
+.rank-tabs { display: flex; width: 100%; }
+.rank-tabs button { flex: 1; }
+.rank-demo { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--hint-soft); color: var(--hint); font-size: 13.5px; line-height: 1.45; }
+.rank-note { margin: 2px 2px 0; font-size: 13.5px; }
+.who .cc { margin-right: 6px; }
+.who .first { margin-left: 8px; font-size: 11.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 2px 7px; border-radius: 999px; vertical-align: 1px; }
+.board-list li.me .who { color: var(--accent); }
+.link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.check { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; margin-top: 4px; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+#country { width: 100%; padding: 11px 12px; }
+.win-rank {
+  display: flex; align-items: center; gap: 12px; width: 100%; margin: 14px 0 10px; padding: 12px 14px; border-radius: 14px;
+  background: var(--accent-soft); color: var(--accent); text-align: left; border: 0; font: inherit;
+}
+.win-rank svg { flex: none; }
+.win-rank .wr-text { flex: 1; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.win-rank strong { font-size: 16px; font-weight: 600; }
+.win-rank small { font-size: 13px; opacity: .85; }
+.win-rank .wr-go { font-size: 22px; opacity: .6; }
+.win-rank.quiet { background: var(--surface); color: var(--muted); font-size: 14px; }
+.win-rank.loading { background: var(--surface); color: var(--muted); }
+.win-rank .wr-links { display: flex; gap: 14px; flex-wrap: wrap; }
+.home-nav { gap: 0; padding-left: 6px; padding-right: 6px; }
+.home-nav button { flex: 1 1 0; min-width: 0; max-width: 96px; padding: 6px 2px; white-space: nowrap; font-size: 12px; }
+.home-nav button span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

@@ -1,4 +1,4 @@
-// Optional cloud features (accounts, sync, daily leaderboard) on Supabase's free tier.
+// Optional cloud features (accounts, sync, world rankings) on Supabase's free tier.
 // Everything is a no-op unless VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set at build time.
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { env, isNative } from '../platform';
@@ -99,16 +99,98 @@ export async function pushState(uid: string, data: unknown) {
   if (error) throw error;
 }
 
-export async function startDaily(day: string, level: number) {
-  await (await sb()).rpc('start_daily', { d: day, lvl: level });
-}
-export async function submitDaily(day: string, ms: number, hints: number, mistakes: number) {
-  await (await sb()).rpc('submit_daily', { d: day, ms: Math.round(ms), h: hints, m: mistakes });
+// ---------------------------------------------------------------- world rankings (0002_rankings.sql)
+export const rankDemo = !cloudEnabled && env.VITE_RANK_DEMO === '1';
+export const rankingsOn = cloudEnabled || rankDemo;
+
+/** Server-side start time for a ranked attempt (signed-in players only). */
+export async function startRun(pid: string) {
+  await (await sb()).rpc('start_run', { p: pid });
 }
 
-export interface BoardRow { rank: number; nickname: string; time_ms: number; is_me: boolean }
-export async function leaderboard(day: string): Promise<BoardRow[]> {
-  const { data, error } = await (await sb()).rpc('daily_leaderboard', { d: day });
+export type SubmitResult =
+  | { status: 'ok'; rank: number; total: number; first: boolean; best: number; improved: boolean; points: number; pending: boolean }
+  | { status: 'guest' | 'nostart' | 'flagged' | 'hints' | 'limited' | 'unconfirmed' };
+
+export async function submitRun(pid: string, ms: number, hints: number, mistakes: number, solution: number[]): Promise<SubmitResult> {
+  const { solutionHash } = await import('./hash');
+  const { data, error } = await (await sb()).rpc('submit_run', { p: pid, ms: Math.round(ms), h: hints, m: mistakes, hash: await solutionHash(solution) });
   if (error) throw error;
-  return (data ?? []) as BoardRow[];
+  return data as SubmitResult;
+}
+
+/** Where a time would rank (for guests). */
+export async function rankFor(pid: string, ms: number): Promise<{ rank: number; total: number }> {
+  if (rankDemo) return demoRank(pid, ms);
+  const { data, error } = await (await sb()).rpc('rank_for', { p: pid, ms: Math.round(ms) });
+  if (error) throw error;
+  const row = (data as { rank: number; total: number }[])[0];
+  return { rank: Number(row.rank), total: Number(row.total) };
+}
+
+export interface PuzzleRow { rank: number; nickname: string; country: string | null; time_ms: number; first_try: boolean; is_me: boolean; total: number }
+export interface PlayerRow { rank: number; nickname: string; country: string | null; points: number; solves: number; is_me: boolean; total: number }
+
+const cache = new Map<string, { at: number; rows: unknown[] }>();
+async function cached<T>(key: string, load: () => Promise<T[]>, force = false): Promise<T[]> {
+  const hit = cache.get(key);
+  if (!force && hit && Date.now() - hit.at < 60_000) return hit.rows as T[];
+  const rows = await load();
+  cache.set(key, { at: Date.now(), rows });
+  return rows;
+}
+export function invalidateBoards() { cache.clear(); }
+
+export async function puzzleBoard(pid: string, force = false): Promise<PuzzleRow[]> {
+  if (rankDemo) return demoPuzzle(pid);
+  return cached('p:' + pid, async () => {
+    const { data, error } = await (await sb()).rpc('puzzle_board', { p: pid });
+    if (error) throw error;
+    return ((data ?? []) as PuzzleRow[]).map((r) => ({ ...r, rank: Number(r.rank), total: Number(r.total) }));
+  }, force);
+}
+
+export async function globalBoard(period: 'week' | 'all', force = false): Promise<PlayerRow[]> {
+  if (rankDemo) return demoGlobal(period);
+  return cached('g:' + period, async () => {
+    const { data, error } = await (await sb()).rpc('global_board', { period });
+    if (error) throw error;
+    return ((data ?? []) as PlayerRow[]).map((r) => ({ ...r, rank: Number(r.rank), total: Number(r.total) }));
+  }, force);
+}
+
+export async function getProfile(): Promise<{ nickname: string | null; country: string | null; country_hidden: boolean }> {
+  const c = await sb();
+  const { data } = await c.from('profiles').select('nickname, country, country_hidden').maybeSingle();
+  return { nickname: (data?.nickname as string) ?? null, country: (data?.country as string) ?? null, country_hidden: !!data?.country_hidden };
+}
+
+export async function setCountry(uid: string, country: string | null, hidden: boolean) {
+  const { error } = await (await sb()).from('profiles').upsert({ id: uid, country, country_hidden: hidden });
+  if (error) throw error;
+}
+
+// ---- preview data (VITE_RANK_DEMO=1 builds without a server): clearly labelled in the UI
+const DEMO_NAMES = ['minji', 'Kenta_T', 'sudokulover', 'Ana R.', 'Lukas', 'haneul', 'Chloé', 'yuki.s', 'Mateo', 'jiwoo', 'Sam', 'Emma K.'];
+const DEMO_CC = ['KR', 'JP', 'US', 'ES', 'DE', 'KR', 'FR', 'JP', 'MX', 'KR', 'GB', 'CA'];
+function seeded(s: string) { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) / 4294967296); }
+function demoTimes(pid: string) {
+  const lvl = Number(pid[0] === 'S' ? pid[3] : pid[0] === 'L' ? pid[1] : 3) || 3;
+  const rnd = seeded(pid);
+  return DEMO_NAMES.map(() => Math.round((120 + lvl * 140) * (0.6 + rnd() * 1.4)) * 1000).sort((a, b) => a - b);
+}
+function demoPuzzle(pid: string): PuzzleRow[] {
+  const t = demoTimes(pid);
+  return t.map((ms, i) => ({ rank: i + 1, nickname: DEMO_NAMES[i], country: DEMO_CC[i], time_ms: ms, first_try: i % 3 !== 1, is_me: false, total: t.length }));
+}
+function demoRank(pid: string, ms: number) {
+  const t = demoTimes(pid);
+  return { rank: 1 + t.filter((x) => x < ms).length, total: t.length + 1 };
+}
+function demoGlobal(period: 'week' | 'all'): PlayerRow[] {
+  const rnd = seeded(period);
+  const k = period === 'week' ? 1 : 9;
+  return DEMO_NAMES.map((n, i) => ({ n, c: DEMO_CC[i], p: Math.round((60 + rnd() * 400) * k) }))
+    .sort((a, b) => b.p - a.p)
+    .map((r, i) => ({ rank: i + 1, nickname: r.n, country: r.c, points: r.p, solves: Math.round(r.p / 30), is_me: false, total: DEMO_NAMES.length }));
 }

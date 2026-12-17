@@ -8,7 +8,7 @@ import { dayIndex, encodeRaw } from '../data/bank';
 import { formatCode } from '../engine/seedCode';
 import { addTokens, markTut, seenTut, spendToken, tokensLeft, toggleFav, type Fav } from '../state/prefs';
 import { adKind, banner, rewarded } from '../ads/ads';
-import { cloudEnabled } from '../cloud/cloud';
+import { cloudEnabled, rankingsOn } from '../cloud/cloud';
 import { copyText, shareText, siteUrl } from '../lib/share';
 import { ComboPanel } from './ComboPanel';
 import { computeHint, type Hint } from '../engine/hint';
@@ -18,7 +18,7 @@ import {
   type Game, type Settings,
 } from '../state/game';
 import { fmtTime } from '../state/records';
-import { IconBack, IconBulb, IconErase, IconMore, IconPause, IconPencil, IconPlay, IconRedo, IconStar, IconUndo } from './icons';
+import { IconBack, IconBulb, IconErase, IconMore, IconPause, IconPencil, IconPlay, IconRedo, IconStar, IconTrophy, IconUndo } from './icons';
 
 interface Props {
   game: Game;
@@ -34,12 +34,14 @@ interface Props {
   onHome: () => void;
   onNext: () => void;
   onLeaderboard: () => void;
+  onSignIn: () => void;
+  winRank: WinRank | null;
   onOpenSettings: () => void;
   onOpenGuide: () => void;
   persist: (g: Game) => void;
 }
 
-export function GameScreen({ game, setGame, settings, title, fav, favs, onFavs, blocked, onExit, onWin, onHome, onNext, onLeaderboard, onOpenSettings, onOpenGuide, persist }: Props) {
+export function GameScreen({ game, setGame, settings, title, fav, favs, onFavs, blocked, onExit, onWin, onHome, onNext, onLeaderboard, onSignIn, winRank, onOpenSettings, onOpenGuide, persist }: Props) {
   const { t } = useI18n();
   const toast = useToast();
   const [tokens, setTokensState] = useState(tokensLeft);
@@ -268,6 +270,7 @@ export function GameScreen({ game, setGame, settings, title, fav, favs, onFavs, 
               <button role="menuitem" onClick={() => setConfirmRestart(true)}>{t.game.restart}</button>
               <button role="menuitem" onClick={toggleStar}>{fav ? t.game.favRemove : t.game.favAdd}</button>
               {isSeed && <button role="menuitem" onClick={copyCode}>{t.game.copyCode}</button>}
+              {rankingsOn && <button role="menuitem" onClick={() => { persist({ ...game, elapsed: now() }); onLeaderboard(); }}>{t.game.menuRanking}</button>}
               <hr />
               <button role="menuitem" onClick={() => setTour('game')}>{t.game.tutorial}</button>
               <button role="menuitem" onClick={onOpenGuide}>{t.game.guide}</button>
@@ -344,11 +347,12 @@ export function GameScreen({ game, setGame, settings, title, fav, favs, onFavs, 
               <div><dt>{t.game.winHints}</dt><dd>{game.hints}</dd></div>
               <div><dt>{t.game.winMistakes}</dt><dd>{game.mistakes}</dd></div>
             </dl>
+            {rankingsOn && <WinRankCard r={winRank} onOpen={onLeaderboard} onSignIn={onSignIn} />}
             <button className="btn wide" onClick={onShare}>{t.game.winShare}</button>
             <div className="row-end">
               <button className="btn" onClick={onHome}>{t.game.home}</button>
               {game.daily
-                ? cloudEnabled && <button className="btn primary" onClick={onLeaderboard}>{t.game.winRanking}</button>
+                ? rankingsOn && <button className="btn primary" onClick={onLeaderboard}>{t.game.winRanking}</button>
                 : <button className="btn primary" onClick={onNext}>{t.game.winNext}</button>}
             </div>
           </div>
@@ -401,4 +405,43 @@ function Timer({ now, label }: { now: () => number; label: string }) {
     return () => clearInterval(id);
   }, []);
   return <span className="timer" aria-label={label}>{fmtTime(now())}</span>;
+}
+
+export type WinRank =
+  | { kind: 'ok'; rank: number; total: number; points: number; best: boolean; pending: boolean }
+  | { kind: 'guest'; rank: number; total: number }
+  | { kind: 'hints' }
+  | { kind: 'not' };
+
+/** The world-ranking line on the win dialog; tapping it opens this puzzle's board. */
+function WinRankCard({ r, onOpen, onSignIn }: { r: WinRank | null; onOpen: () => void; onSignIn: () => void }) {
+  const { t } = useI18n();
+  const G = t.game;
+  if (!r) return <div className="win-rank loading" aria-hidden="true"><IconTrophy /><span>…</span></div>;
+  if (r.kind === 'hints' || r.kind === 'not') {
+    return <button className="win-rank quiet" onClick={onOpen}><IconTrophy /><span>{r.kind === 'hints' ? G.winRankHints : G.winRankNot}</span></button>;
+  }
+  if (r.kind === 'guest') {
+    return (
+      <div className="win-rank">
+        <IconTrophy />
+        <span className="wr-text"><strong>{G.winRankGuest(r.rank, r.total)}</strong>
+          <span className="wr-links">
+            {cloudEnabled && <button className="link" onClick={onSignIn}>{G.winRankSignIn}</button>}
+            <button className="link" onClick={onOpen}>{G.winRanking}</button>
+          </span>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <button className="win-rank" onClick={onOpen}>
+      <IconTrophy />
+      <span className="wr-text">
+        <strong>{G.winRank(r.rank, r.total)}</strong>
+        <small>{[r.best ? G.winBest : '', r.points > 0 ? G.winPoints(r.points) : '', r.pending ? G.winPending : ''].filter(Boolean).join(' · ')}</small>
+      </span>
+      <span className="wr-go" aria-hidden="true">›</span>
+    </button>
+  );
 }

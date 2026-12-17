@@ -6,7 +6,8 @@ import { Board } from './Board';
 import { fmtTime, type Records } from '../state/records';
 import { useI18n } from '../i18n';
 import { titleOf } from '../lib/title';
-import { IconBook, IconCal, IconChart, IconDownload, IconGear, IconInfinity, IconPlay, IconStar, IconUser } from './icons';
+import { IconBook, IconCal, IconChart, IconDownload, IconGear, IconInfinity, IconPlay, IconStar, IconTrophy, IconUser } from './icons';
+import { rankingsOn } from '../cloud/cloud';
 
 interface Props {
   saved: Game | null;
@@ -24,6 +25,7 @@ interface Props {
   onStats: () => void;
   onFavorites: () => void;
   onAccount: () => void;
+  onRanking: () => void;
   onSettings: () => void;
   onInstall?: () => void;
 }
@@ -137,6 +139,7 @@ export function Home(p: Props) {
       <nav className="home-nav">
         <button onClick={p.onGuide}><IconBook /><span>{H.navGuide}</span></button>
         <button onClick={p.onStats}><IconChart /><span>{H.navStats}</span></button>
+        {rankingsOn && <button onClick={p.onRanking}><IconTrophy /><span>{H.navRanking}</span></button>}
         <button onClick={p.onFavorites}><IconStar /><span>{H.navFavorites}{p.favCount ? ` ${p.favCount}` : ''}</span></button>
         <button onClick={p.onAccount} className={p.signedIn ? 'signed' : ''}><IconUser /><span>{H.navAccount}</span></button>
         <button onClick={p.onSettings}><IconGear /><span>{H.navSettings}</span></button>

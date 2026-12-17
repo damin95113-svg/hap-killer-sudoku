@@ -5,6 +5,18 @@ import { useI18n } from '../i18n';
 import { useToast } from './Toast';
 import { IconBack, IconUser } from './icons';
 import { siteUrl } from '../lib/share';
+import { flag } from './Leaderboard';
+
+const COUNTRIES = ('AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ ' +
+  'DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP ' +
+  'KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MO MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ ' +
+  'OM PA PE PG PH PK PL PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ ' +
+  'UA UG US UY UZ VA VC VE VN VU WS YE ZA ZM ZW').split(' ');
+
+function useRegionNames(lang: string) {
+  const names = (() => { try { return new Intl.DisplayNames([lang], { type: 'region' }); } catch { return null; } })();
+  return (c: string) => names?.of(c) ?? c;
+}
 
 export function Account({ session, syncedAt, onSync, onBack }: {
   session: Session | null; syncedAt: number | null; onSync: () => Promise<void>; onBack: () => void;
@@ -18,9 +30,18 @@ export function Account({ session, syncedAt, onSync, onBack }: {
   const [nickState, setNickState] = useState<'idle' | 'saved' | 'taken'>('idle');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const [country, setCountryState] = useState('');
+  const [hideCountry, setHideCountry] = useState(false);
   useEffect(() => {
-    if (session) cloud.getNickname().then((n) => setNick(n ?? '')).catch(() => {});
+    if (!session) return;
+    cloud.getProfile().then((p) => {
+      setNick(p.nickname ?? '');
+      setHideCountry(p.country_hidden);
+      // first visit: suggest the region of the browser language; saved only once the player confirms
+      setCountryState(p.country ?? (navigator.language.split('-')[1]?.toUpperCase() ?? ''));
+    }).catch(() => {});
   }, [session?.user.id]);
+  const regionName = useRegionNames(lang);
 
   const run = async (f: () => Promise<unknown>, ok?: string) => {
     setBusy(true);
@@ -79,6 +100,19 @@ export function Account({ session, syncedAt, onSync, onBack }: {
                 </div>
                 {nickState === 'taken' && <p className="muted err">{A.nicknameTaken}</p>}
               </form>
+              <div className="nick">
+                <label htmlFor="country">{A.country}</label>
+                <select id="country" className="select" value={country} disabled={busy}
+                  onChange={(e) => { const c = e.target.value; setCountryState(c); void run(() => cloud.setCountry(session.user.id, c || null, hideCountry), A.saved); }}>
+                  <option value="">{A.countryNone}</option>
+                  {COUNTRIES.map((c) => <option key={c} value={c}>{flag(c)} {regionName(c)}</option>)}
+                </select>
+                <label className="check">
+                  <input type="checkbox" checked={hideCountry} disabled={busy}
+                    onChange={(e) => { const h = e.target.checked; setHideCountry(h); void run(() => cloud.setCountry(session.user.id, country || null, h), A.saved); }} />
+                  {A.countryHide}
+                </label>
+              </div>
               <div className="row-split">
                 <span className="muted">{busy ? A.syncing : syncedAt ? A.synced(new Date(syncedAt).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })) : ''}</span>
                 <button className="btn sm" disabled={busy} onClick={() => run(onSync)}>{A.syncNow}</button>
