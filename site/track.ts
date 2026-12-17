@@ -20,6 +20,11 @@ z:Intl.DateTimeFormat().resolvedOptions().timeZone,d:matchMedia('(pointer:coarse
   return `<script>${js}</script>`;
 }
 
+/** Cloudflare Web Analytics beacon (the token is public by design). */
+export function cfBeacon(token: string): string {
+  return token ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${JSON.stringify({ token })}'></script>` : '';
+}
+
 export function withTrack(html: string, script: string): string {
   return script ? html.replace('</body>', `${script}</body>`) : html;
 }
