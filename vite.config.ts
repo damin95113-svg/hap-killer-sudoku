@@ -4,11 +4,12 @@ import pkg from './package.json' with { type: 'json' };
 import { LANGS, landingPage, robots, sitemap } from './site/landing.ts';
 import { TECHS, guideIndex, guidePaths, techniquePage } from './site/guide.ts';
 import { statsPage } from './site/stats.ts';
-import { trackScript, withTrack } from './site/track.ts';
+import { cfBeacon, trackScript, withTrack } from './site/track.ts';
 
 /** Landing pages per language, robots.txt, sitemap.xml and absolute link-preview tags. */
-function site(url: string, sbUrl: string, sbKey: string): Plugin {
-  const tr = trackScript(sbUrl, sbKey);
+function site(url: string, sbUrl: string, sbKey: string, cfToken: string): Plugin {
+  const cf = cfBeacon(cfToken);
+  const tr = trackScript(sbUrl, sbKey) + cf;
   return {
     name: 'hap-site',
     transformIndexHtml(html) {
@@ -22,7 +23,7 @@ function site(url: string, sbUrl: string, sbKey: string): Plugin {
         url ? `<link rel="canonical" href="${url}" />` : '',
         ...LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${url ? url : './'}${l}/" />`),
       ].filter(Boolean);
-      return html.replace('</head>', `    ${tags.join('\n    ')}\n  </head>`);
+      return withTrack(html.replace('</head>', `    ${tags.join('\n    ')}\n  </head>`), cf);
     },
     generateBundle() {
       for (const l of LANGS) {
@@ -43,7 +44,9 @@ export default defineConfig(({ mode }) => {
   const url = (env.VITE_SITE_URL || '').trim().replace(/\/?$/, '/').replace(/^\/$/, '');
   return {
     base: './',
-    plugins: [react(), site(url, (env.VITE_SUPABASE_URL || '').trim(), (env.VITE_SUPABASE_ANON_KEY || '').trim())],
+    plugins: [react(), site(url, (env.VITE_SUPABASE_URL || '').trim(), (env.VITE_SUPABASE_ANON_KEY || '').trim(),
+      // Cloudflare Web Analytics for hap-sudoku.pages.dev; set VITE_CF_BEACON=0 to turn it off
+      env.VITE_CF_BEACON === '0' ? '' : (env.VITE_CF_BEACON || (url.includes('hap-sudoku.pages.dev') ? '0be8b4bbc0a84f61ac76b26c53043414' : '')).trim())],
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },
     build: { target: 'es2020' },
   };
