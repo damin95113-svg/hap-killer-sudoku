@@ -1,6 +1,7 @@
 import { memo, useMemo, useRef } from 'react';
 import { bit, boxOf, colOf, digitsOf, rowOf } from '../engine/core';
 import type { Cage, CellDigit } from '../engine/types';
+import { useI18n } from '../i18n';
 
 export interface BoardOverlay {
   region: number[];
@@ -80,6 +81,7 @@ const GridLines = memo(function GridLines() {
 });
 
 export const Board = memo(function Board(p: Props) {
+  const { t } = useI18n();
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ active: boolean; last: number; moved: boolean; start: number }>({ active: false, last: -1, moved: false, start: -1 });
 
@@ -134,7 +136,7 @@ export const Board = memo(function Board(p: Props) {
       className={'board' + (p.paused ? ' paused' : '')}
       viewBox="-4 -4 908 908"
       role="grid"
-      aria-label="킬러 스도쿠 보드"
+      aria-label={t.game.board}
       onPointerDown={(e) => {
         if (p.readOnly) return;
         const c = cellFromEvent(e);
@@ -168,7 +170,7 @@ export const Board = memo(function Board(p: Props) {
           const x = colOf(i) * S, y = rowOf(i) * S;
           const w = c.sum >= 10 ? 33 : 20;
           return (
-            <g key={'s' + k}>
+            <g key={'s' + k} data-tour={k === 0 ? 'sum' : undefined}>
               <rect x={x + 3} y={y + 3} width={w} height={26} rx={4} style={{ fill: fills[i] }} />
               <text x={x + 5.5} y={y + 23} className={'sum' + (ovCages.has(k) ? ' sum-hint' : '')}>{c.sum}</text>
             </g>
@@ -213,7 +215,7 @@ export const Board = memo(function Board(p: Props) {
           })}
         </g>
       )}
-      {p.paused && <text x={450} y={460} className="paused-label">일시정지</text>}
+      {p.paused && <text x={450} y={460} className="paused-label">{t.game.paused}</text>}
     </svg>
   );
 });

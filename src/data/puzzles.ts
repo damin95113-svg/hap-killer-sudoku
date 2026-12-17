@@ -1,6 +1,6 @@
 // Resolve any puzzle id: "L3-12" (bank), "D-2026-12-17" (daily), "S-A37Q4M9XTZK" (seed code).
 import { dailyPuzzle, decode, loadLevel, DAILY_LEVEL } from './bank';
-import { parseCode } from '../engine/seed';
+import { parseCode } from '../engine/seedCode';
 import { generateSeeded } from '../engine/genClient';
 import type { Puzzle } from '../engine/types';
 

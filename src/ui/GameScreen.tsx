@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board, type BoardOverlay } from './Board';
-import { HintPanel, type HintView } from './HintPanel';
+import { HintPanel, costsToken, type HintView } from './HintPanel';
+import { Coach, type CoachStep } from './Tutorial';
+import { useToast } from './Toast';
+import { useI18n } from '../i18n';
+import { dayIndex, encodeRaw } from '../data/bank';
+import { formatCode } from '../engine/seedCode';
+import { addTokens, markTut, seenTut, spendToken, tokensLeft, toggleFav, type Fav } from '../state/prefs';
+import { adKind, banner, rewarded } from '../ads/ads';
+import { cloudEnabled } from '../cloud/cloud';
+import { copyText, shareText, siteUrl } from '../lib/share';
 import { ComboPanel } from './ComboPanel';
-import { computeHint } from '../engine/hint';
+import { computeHint, type Hint } from '../engine/hint';
 import { rowOf, colOf } from '../engine/core';
 import {
   applyHint, autoNotes, cageOf, conflicts, elimList, erase, input, redo, restart, toggleStrike, undo,
   type Game, type Settings,
 } from '../state/game';
 import { fmtTime } from '../state/records';
-import { LEVEL_NAMES } from '../data/bank';
-import { IconBack, IconBulb, IconErase, IconMore, IconPause, IconPencil, IconPlay, IconRedo, IconUndo } from './icons';
+import { IconBack, IconBulb, IconErase, IconMore, IconPause, IconPencil, IconPlay, IconRedo, IconStar, IconUndo } from './icons';
 
 interface Props {
   game: Game;
@@ -18,14 +26,30 @@ interface Props {
   settings: Settings;
   title: string;
   onExit: () => void;
+  fav: boolean;
+  favs: Fav[];
+  onFavs: (f: Fav[]) => void;
+  blocked: boolean;
   onWin: (g: Game) => void;
+  onHome: () => void;
   onNext: () => void;
+  onLeaderboard: () => void;
   onOpenSettings: () => void;
   onOpenGuide: () => void;
   persist: (g: Game) => void;
 }
 
-export function GameScreen({ game, setGame, settings, title, onExit, onWin, onNext, onOpenSettings, onOpenGuide, persist }: Props) {
+export function GameScreen({ game, setGame, settings, title, fav, favs, onFavs, blocked, onExit, onWin, onHome, onNext, onLeaderboard, onOpenSettings, onOpenGuide, persist }: Props) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [tokens, setTokensState] = useState(tokensLeft);
+  const [adBusy, setAdBusy] = useState(false);
+  const [preview, setPreview] = useState<(() => void) | null>(null);
+  const [tour, setTour] = useState<'game' | 'favorites' | 'hint' | null>(() => (!seenTut('game') ? 'game' : !seenTut('favorites') ? 'favorites' : null));
+  const paidKeys = useRef(new Set<string>());
+  const isSeed = game.pid.startsWith('S-');
+  const code = isSeed ? formatCode(game.pid.slice(2)) : '';
+  useEffect(() => { void banner(true); return () => { void banner(false); }; }, []);
   const [selected, setSelected] = useState<number[]>([]);
   const [notesMode, setNotesMode] = useState(false);
   const [hint, setHint] = useState<HintView | null>(null);
@@ -37,7 +61,7 @@ export function GameScreen({ game, setGame, settings, title, onExit, onWin, onNe
 
   // ---- clock (kept outside history and outside the board's render path)
   const clock = useRef<{ base: number; since: number | null }>({ base: game.elapsed, since: null });
-  const running = !paused && !game.won && !hidden;
+  const running = !paused && !game.won && !hidden && !(tour && !blocked);
   const now = () => clock.current.base + (clock.current.since ? Date.now() - clock.current.since : 0);
   useEffect(() => {
     if (running) clock.current.since = Date.now();
@@ -97,12 +121,50 @@ export function GameScreen({ game, setGame, settings, title, onExit, onWin, onNe
     if (paused || game.won) return;
     if (hint) { setHint(null); return; }
     const h = computeHint(game.cages, game.solution, game.values, game.notes, elimList(game));
-    setHint({ hint: h, level: 1, step: 0 });
+    // Starter puzzles teach the game, so their explanations are free; elsewhere a paid hint stays paid if reopened
+    setHint({ hint: h, level: 1, step: 0, paid: game.level === 1 || !costsToken(h) || paidKeys.current.has(hintKey(h)) });
     setSelected([]);
+    if (!seenTut('hint') && tour === null) setTour('hint');
+  };
+  /** Spend a token for this hint if needed. Returns false (and shows the out-of-tokens card) when none are left. */
+  const pay = (v: HintView, why: 'level' | 'apply'): HintView | null => {
+    if (v.paid) return v;
+    const left = tokensLeft();
+    if (left <= 0) { setHint({ ...v, out: why }); return null; }
+    spendToken();
+    setTokensState(left - 1);
+    paidKeys.current.add(hintKey(v.hint));
+    return { ...v, paid: true, out: undefined };
+  };
+  const onLevel = (l: 1 | 2) => {
+    if (!hint) return;
+    if (l === 1) { setHint({ ...hint, level: 1, step: 0, out: undefined }); return; }
+    const v = pay(hint, 'level');
+    if (v) setHint({ ...v, level: 2, step: 0 });
+  };
+  const onWatchAd = async () => {
+    if (!hint) return;
+    setAdBusy(true);
+    const ok = await rewarded(adKind === 'none' ? () => new Promise<void>((res) => setPreview(() => res)) : undefined);
+    setPreview(null);
+    setAdBusy(false);
+    if (!ok) return;
+    addTokens(3);
+    setTokensState(tokensLeft());
+    toast(t.hint.adThanks);
+    const why = hint.out;
+    const v = pay({ ...hint, out: undefined }, why ?? 'level');
+    if (!v) return;
+    if (why === 'apply') doApply(v);
+    else setHint({ ...v, level: 2, step: 0 });
   };
   const onApply = () => {
     if (!hint) return;
-    const h = hint.hint;
+    const v = pay(hint, 'apply');
+    if (v) doApply(v);
+  };
+  const doApply = (v: HintView) => {
+    const h = v.hint;
     setGame((g) => applyHint(g, h, settings));
     if (h.kind === 'logic' && h.target) setSelected([h.target.cell]);
     setHint(null);
@@ -162,26 +224,59 @@ export function GameScreen({ game, setGame, settings, title, onExit, onWin, onNe
 
   const filled = game.values.filter(Boolean).length;
 
+  const toggleStar = () => {
+    const raw = isSeed ? encodeRaw({ id: game.pid, level: game.level, score: 0, cages: game.cages, solution: game.solution, techniques: [] }) : undefined;
+    const next = toggleFav(favs, game.pid, game.level, raw);
+    onFavs(next);
+    toast(fav ? t.favorites.removed : t.favorites.added);
+    if (!seenTut('favorites')) markTut('favorites');
+  };
+  const copyCode = async () => {
+    const ok = await copyText(`${code}\n${siteUrl()}#p-${code}`);
+    toast(ok ? t.game.codeCopied(code) : code);
+  };
+  const onShare = async () => {
+    const time = fmtTime(game.elapsed);
+    const base = siteUrl();
+    const [text, url] = game.daily
+      ? [t.share.daily(dayIndex(game.daily) + 1, time, game.hints, game.mistakes), base ? base + '#daily' : '']
+      : isSeed
+        ? [t.share.seed(t.levels[game.level], code, time), base ? `${base}#p-${code}` : '']
+        : [t.share.level(title, time), base];
+    const r = await shareText(text, url || undefined);
+    if (r === 'copied') toast(t.game.shared);
+  };
+  const tourSteps = (k: 'game' | 'favorites' | 'hint'): CoachStep[] => {
+    if (k === 'favorites') return [{ target: '[data-tour=fav]', ...t.tut.favorites[0] }];
+    if (k === 'hint') return [{ target: '.info', ...t.tut.hint[0] }];
+    const targets = ['.board-wrap', '[data-tour=sum]', '.info', '.pad', '[data-tour=notes]', '[data-tour=hint]', '[data-tour=menu]'];
+    return t.tut.game.map((s, i) => ({ target: targets[i], ...s }));
+  };
+
   return (
     <div className="game">
       <header className="topbar">
-        <button className="icon-btn" aria-label="홈으로" onClick={() => { persist({ ...game, elapsed: now() }); onExit(); }}><IconBack /></button>
+        <button className="icon-btn" aria-label={t.game.home} onClick={() => { persist({ ...game, elapsed: now() }); onExit(); }}><IconBack /></button>
         <div className="tb-title">
           <strong>{title}</strong>
-          <span>{LEVEL_NAMES[game.level]} · {Math.round((filled / 81) * 100)}%{settings.mistakeCheck ? ` · 실수 ${game.mistakes}` : ''}{game.hints ? ` · 힌트 ${game.hints}` : ''}</span>
+          <span>{t.levels[game.level]} · {Math.round((filled / 81) * 100)}%{settings.mistakeCheck ? ` · ${t.game.mistakes(game.mistakes)}` : ''}{game.hints ? ` · ${t.game.hints(game.hints)}` : ''}</span>
         </div>
-        {settings.showTimer && <span className="timer" aria-label="경과 시간">{fmtTime(now())}</span>}
-        <button className="icon-btn" aria-label={paused ? '계속하기' : '일시정지'} onClick={() => setPaused((p) => !p)} disabled={game.won}>{paused ? <IconPlay /> : <IconPause />}</button>
+        {settings.showTimer && <span className="timer" aria-label={t.game.timer}>{fmtTime(now())}</span>}
+        <button className={'icon-btn star' + (fav ? ' on' : '')} aria-label={fav ? t.game.favRemove : t.game.favAdd} aria-pressed={fav} onClick={toggleStar} data-tour="fav"><IconStar filled={fav} /></button>
+        <button className="icon-btn" aria-label={paused ? t.game.resume : t.game.pause} onClick={() => setPaused((p) => !p)} disabled={game.won}>{paused ? <IconPlay /> : <IconPause />}</button>
         <div className="menu-wrap">
-          <button className="icon-btn" aria-label="메뉴" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><IconMore /></button>
+          <button className="icon-btn" aria-label={t.game.menu} aria-expanded={menu} data-tour="menu" onClick={() => setMenu((m) => !m)}><IconMore /></button>
           {menu && (
             <div className="menu" role="menu" onClick={() => setMenu(false)}>
-              <button role="menuitem" onClick={() => act(autoNotes)} disabled={game.won}>후보 메모 자동 채우기</button>
-              <button role="menuitem" onClick={() => act((g) => ({ ...g, notes: new Array(81).fill(0), past: [...g.past, { values: g.values, notes: g.notes, elims: g.elims }], future: [] }))} disabled={game.won}>메모 모두 지우기</button>
-              <button role="menuitem" onClick={() => setConfirmRestart(true)}>처음부터 다시</button>
+              <button role="menuitem" onClick={() => act(autoNotes)} disabled={game.won}>{t.game.autoNotes}</button>
+              <button role="menuitem" onClick={() => act((g) => ({ ...g, notes: new Array(81).fill(0), past: [...g.past, { values: g.values, notes: g.notes, elims: g.elims }], future: [] }))} disabled={game.won}>{t.game.clearNotes}</button>
+              <button role="menuitem" onClick={() => setConfirmRestart(true)}>{t.game.restart}</button>
+              <button role="menuitem" onClick={toggleStar}>{fav ? t.game.favRemove : t.game.favAdd}</button>
+              {isSeed && <button role="menuitem" onClick={copyCode}>{t.game.copyCode}</button>}
               <hr />
-              <button role="menuitem" onClick={onOpenGuide}>전략 도감</button>
-              <button role="menuitem" onClick={onOpenSettings}>설정</button>
+              <button role="menuitem" onClick={() => setTour('game')}>{t.game.tutorial}</button>
+              <button role="menuitem" onClick={onOpenGuide}>{t.game.guide}</button>
+              <button role="menuitem" onClick={onOpenSettings}>{t.game.settings}</button>
             </div>
           )}
         </div>
@@ -195,14 +290,14 @@ export function GameScreen({ game, setGame, settings, title, onExit, onWin, onNe
             highlightSame={settings.highlightSame} highlightPeers={settings.highlightPeers}
             overlay={overlay} paused={paused} onSelect={onSelect}
           />
-          {paused && <button className="resume" onClick={() => setPaused(false)}><IconPlay /> 계속하기</button>}
+          {paused && <button className="resume" onClick={() => setPaused(false)}><IconPlay /> {t.game.resume}</button>}
         </div>
 
         <aside className="side">
           <div className="info">
             {hint ? (
-              <HintPanel view={hint} onClose={() => setHint(null)} onApply={onApply}
-                onLevel={(l) => setHint((v) => v && { ...v, level: l, step: 0 })}
+              <HintPanel view={hint} tokens={tokens} adBusy={adBusy} onClose={() => setHint(null)} onApply={onApply}
+                onLevel={onLevel} onWatchAd={onWatchAd}
                 onStep={(k) => setHint((v) => v && { ...v, step: k })} />
             ) : (
               <ComboPanel cages={game.cages} values={game.values} selected={selected} cageMap={cageMap}
@@ -211,18 +306,18 @@ export function GameScreen({ game, setGame, settings, title, onExit, onWin, onNe
           </div>
 
           <div className="tools">
-            <button className="tool" onClick={() => act(undo)} disabled={!game.past.length || game.won}><IconUndo /><span>되돌리기</span></button>
-            <button className="tool" onClick={() => act(redo)} disabled={!game.future.length || game.won}><IconRedo /><span>다시</span></button>
-            <button className="tool" onClick={onErase} disabled={!selected.length || game.won}><IconErase /><span>지우기</span></button>
-            <button className={'tool' + (notesMode ? ' on' : '')} aria-pressed={notesMode} onClick={() => setNotesMode((m) => !m)}>
-              <IconPencil /><span>메모 {notesMode ? '켬' : '끔'}</span>
+            <button className="tool" onClick={() => act(undo)} disabled={!game.past.length || game.won}><IconUndo /><span>{t.game.undo}</span></button>
+            <button className="tool" onClick={() => act(redo)} disabled={!game.future.length || game.won}><IconRedo /><span>{t.game.redo}</span></button>
+            <button className="tool" onClick={onErase} disabled={!selected.length || game.won}><IconErase /><span>{t.game.erase}</span></button>
+            <button className={'tool' + (notesMode ? ' on' : '')} aria-pressed={notesMode} onClick={() => setNotesMode((m) => !m)} data-tour="notes">
+              <IconPencil /><span>{notesMode ? t.game.notesOn : t.game.notesOff}</span>
             </button>
-            <button className={'tool hint-tool' + (hint ? ' on' : '')} onClick={onHint} disabled={game.won}><IconBulb /><span>힌트</span></button>
+            <button className={'tool hint-tool' + (hint ? ' on' : '')} onClick={onHint} disabled={game.won} data-tour="hint"><IconBulb /><span>{t.game.hint}</span></button>
           </div>
 
           <div className={'pad' + (notesMode ? ' notes' : '')}>
             {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
-              <button key={d} className={'key' + (counts[d] >= 9 ? ' done' : '')} onClick={() => onDigit(d)} aria-label={`숫자 ${d}`}>
+              <button key={d} className={'key' + (counts[d] >= 9 ? ' done' : '')} onClick={() => onDigit(d)} aria-label={t.game.digit(d)}>
                 <span className="kd">{d}</span>
                 <span className="kc">{counts[d] >= 9 ? '✓' : 9 - counts[d]}</span>
               </button>
@@ -234,33 +329,71 @@ export function GameScreen({ game, setGame, settings, title, onExit, onWin, onNe
       {confirmRestart && (
         <div className="scrim" onClick={() => setConfirmRestart(false)}>
           <div className="dialog" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <h3>처음부터 다시 풀까요?</h3>
-            <p>입력한 숫자와 메모, 시간이 모두 초기화돼요.</p>
+            <h3>{t.game.restartTitle}</h3>
+            <p>{t.game.restartBody}</p>
             <div className="row-end">
-              <button className="btn" onClick={() => setConfirmRestart(false)}>취소</button>
-              <button className="btn primary" onClick={() => { clock.current = { base: 0, since: running ? Date.now() : null }; wonOnce.current = false; act(restart); setConfirmRestart(false); }}>다시 시작</button>
+              <button className="btn" onClick={() => setConfirmRestart(false)}>{t.common.cancel}</button>
+              <button className="btn primary" onClick={() => { clock.current = { base: 0, since: running ? Date.now() : null }; wonOnce.current = false; act(restart); setConfirmRestart(false); }}>{t.game.restartConfirm}</button>
             </div>
           </div>
         </div>
       )}
 
-      {game.won && (
+      {game.won && !blocked && (
         <div className="scrim">
-          <div className="dialog win" role="dialog" aria-modal="true">
+          <div className="dialog win" role="dialog" aria-modal="true" aria-labelledby="win-title">
             <div className="win-mark" aria-hidden="true">45</div>
-            <h3>완성했어요!</h3>
+            <h3 id="win-title">{t.game.winTitle}</h3>
             <dl className="win-stats">
-              <div><dt>시간</dt><dd>{fmtTime(game.elapsed)}</dd></div>
-              <div><dt>힌트</dt><dd>{game.hints}</dd></div>
-              <div><dt>실수</dt><dd>{game.mistakes}</dd></div>
+              <div><dt>{t.game.winTime}</dt><dd>{fmtTime(game.elapsed)}</dd></div>
+              <div><dt>{t.game.winHints}</dt><dd>{game.hints}</dd></div>
+              <div><dt>{t.game.winMistakes}</dt><dd>{game.mistakes}</dd></div>
             </dl>
+            <button className="btn wide" onClick={onShare}>{t.game.winShare}</button>
             <div className="row-end">
-              <button className="btn" onClick={onExit}>홈</button>
-              {!game.daily && <button className="btn primary" onClick={onNext}>다음 퍼즐</button>}
+              <button className="btn" onClick={onHome}>{t.game.home}</button>
+              {game.daily
+                ? cloudEnabled && <button className="btn primary" onClick={onLeaderboard}>{t.game.winRanking}</button>
+                : <button className="btn primary" onClick={onNext}>{t.game.winNext}</button>}
             </div>
           </div>
         </div>
       )}
+
+      {preview && (
+        <div className="scrim">
+          <AdPreview onDone={preview} />
+        </div>
+      )}
+
+      {!blocked && !game.won && tour && (
+        <Coach steps={tourSteps(tour)} onDone={() => { markTut(tour); setTour(null); }} />
+      )}
     </div>
   );
+}
+
+function AdPreview({ onDone }: { onDone: () => void }) {
+  const { t } = useI18n();
+  const [left, setLeft] = useState(3);
+  useEffect(() => {
+    if (left <= 0) return;
+    const id = setTimeout(() => setLeft((x) => x - 1), 1000);
+    return () => clearTimeout(id);
+  }, [left]);
+  return (
+    <div className="dialog ad-preview" role="dialog" aria-modal="true" aria-labelledby="adp-title">
+      <div className="ad-box" aria-hidden="true">AD</div>
+      <h3 id="adp-title">{t.hint.adPreview}</h3>
+      <p>{t.hint.adPreviewBody}</p>
+      <div className="row-end"><button className="btn primary" disabled={left > 0} onClick={onDone}>{left > 0 ? String(left) : t.common.close}</button></div>
+    </div>
+  );
+}
+
+/** Identifies a hint so reopening the same one does not cost another token. */
+function hintKey(h: Hint): string {
+  if (h.kind === 'logic') { const s = h.chain[0]; return `L${s.tech}:${JSON.stringify(s.place)}:${JSON.stringify(s.elims)}:${h.target?.cell}`; }
+  if (h.kind === 'reveal') return `R${h.target.cell}`;
+  return h.kind;
 }

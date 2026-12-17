@@ -17,15 +17,12 @@ export function decode(id: string, r: RawPuzzle): Puzzle {
   return { id, level: r.l, score: r.s, cages, solution, techniques: r.t };
 }
 
-export const LEVEL_NAMES = ['', '입문', '쉬움', '보통', '어려움', '하드코어'];
-export const LEVEL_DESC = [
-  '',
-  '작은 케이지와 기본 조합만으로 풀려요',
-  '45의 법칙에 익숙해지는 단계',
-  '조합 배치와 교차 제거가 필요해요',
-  '이니·아웃니 합/차 계산이 핵심이에요',
-  '긴 추론 사슬과 큰 케이지. 진짜 실력 테스트',
-];
+/** Compact form for storing a puzzle (e.g. a starred endless puzzle) without regenerating it. */
+export function encodeRaw(p: Puzzle): RawPuzzle {
+  const c = new Array<string>(81);
+  p.cages.forEach((cg, k) => cg.cells.forEach((i) => (c[i] = A[k])));
+  return { l: p.level, s: p.score, c: c.join(''), v: p.solution.join(''), t: p.techniques };
+}
 
 const cache = new Map<string, RawPuzzle[]>();
 export async function loadLevel(level: number): Promise<RawPuzzle[]> {

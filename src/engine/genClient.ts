@@ -2,10 +2,18 @@ import type { Puzzle } from './types';
 
 let worker: Worker | null = null;
 let nextId = 1;
-const pending = new Map<number, { resolve: (p: Puzzle) => void; reject: (e: Error) => void; progress?: (a: number) => void }>();
+interface Job { level: number; seed: number; resolve: (p: Puzzle) => void; reject: (e: Error) => void; progress?: (a: number) => void }
+const pending = new Map<number, Job>();
+let broken = false;
+
+function onMain(job: Job) {
+  setTimeout(async () => {
+    try { const { puzzleFromSeed } = await import('./seed'); job.resolve(puzzleFromSeed(job.level, job.seed, job.progress)); } catch (e) { job.reject(e as Error); }
+  }, 30);
+}
 
 function getWorker(): Worker | null {
-  if (worker) return worker;
+  if (worker || broken) return worker;
   try {
     worker = new Worker(new URL('./gen.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => {
@@ -16,7 +24,13 @@ function getWorker(): Worker | null {
       pending.delete(id);
       if (puzzle) p.resolve(puzzle); else p.reject(new Error(error));
     };
-    worker.onerror = () => { worker = null; };
+    // e.g. blocked by a sandbox's CSP: finish every queued job on the main thread instead
+    worker.onerror = () => {
+      broken = true; worker = null;
+      const jobs = [...pending.values()];
+      pending.clear();
+      jobs.forEach(onMain);
+    };
   } catch { worker = null; }
   return worker;
 }
@@ -24,14 +38,11 @@ function getWorker(): Worker | null {
 /** Generate a seeded puzzle off the main thread (falls back to the main thread if workers are unavailable). */
 export function generateSeeded(level: number, seed: number, progress?: (attempt: number) => void): Promise<Puzzle> {
   const w = getWorker();
-  if (!w) {
-    return new Promise((resolve, reject) => setTimeout(async () => {
-      try { const { puzzleFromSeed } = await import('./seed'); resolve(puzzleFromSeed(level, seed, progress)); } catch (e) { reject(e as Error); }
-    }, 30));
-  }
-  const id = nextId++;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, progress });
+    const job: Job = { level, seed, resolve, reject, progress };
+    if (!w) { onMain(job); return; }
+    const id = nextId++;
+    pending.set(id, job);
     w.postMessage({ level, seed, id });
   });
 }

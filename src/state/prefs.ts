@@ -1,11 +1,12 @@
 // Small per-device preferences: favorites, tutorial flags, daily hint tokens.
 import { load, save } from './storage';
+import type { RawPuzzle } from '../data/bank';
 
-export interface Fav { pid: string; level: number; at: number }
+export interface Fav { pid: string; level: number; at: number; raw?: RawPuzzle }
 export const loadFavs = () => load<Fav[]>('favs', []);
 export const saveFavs = (f: Fav[]) => save('favs', f);
-export function toggleFav(favs: Fav[], pid: string, level: number): Fav[] {
-  const next = favs.some((f) => f.pid === pid) ? favs.filter((f) => f.pid !== pid) : [{ pid, level, at: Date.now() }, ...favs];
+export function toggleFav(favs: Fav[], pid: string, level: number, raw?: RawPuzzle): Fav[] {
+  const next = favs.some((f) => f.pid === pid) ? favs.filter((f) => f.pid !== pid) : [{ pid, level, at: Date.now(), raw }, ...favs];
   saveFavs(next);
   return next;
 }

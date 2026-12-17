@@ -1,5 +1,5 @@
 // Offline cache: network-first for navigations, cache-first for hashed assets.
-const CACHE = 'hap-v1';
+const CACHE = 'hap-v2';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './favicon.svg'])).then(() => self.skipWaiting()));
 });

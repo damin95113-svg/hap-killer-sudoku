@@ -128,6 +128,8 @@ const en = {
     watchAd: 'Watch ad · +3',
     adLoading: 'Loading ad…',
     adThanks: 'Thanks! 3 explanations added.',
+    adPreview: 'Ad preview',
+    adPreviewBody: 'In the released app a short video ad plays here. Thanks for supporting HAP!',
   },
   settings: {
     title: 'Settings',
@@ -255,6 +257,7 @@ const en = {
     signIn: 'Sign in to join the leaderboard',
   },
   share: {
+    level: (title: string, time: string) => `HAP Killer Sudoku · ${title}\n⏱ ${time}`,
     daily: (n: number, time: string, hints: number, mistakes: number) =>
       `HAP Killer Sudoku #${n}\n⏱ ${time}  💡 ${hints}  ✗ ${mistakes}`,
     seed: (level: string, code: string, time: string) => `HAP Killer Sudoku · ${level}\nCode ${code} · ⏱ ${time}\nCan you beat me?`,

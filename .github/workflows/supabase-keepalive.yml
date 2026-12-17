@@ -1,0 +1,19 @@
+# Supabase free projects pause after 7 days without activity. This pings the database every 3 days.
+# Needs repository secrets SUPABASE_URL and SUPABASE_ANON_KEY (Settings → Secrets and variables → Actions).
+name: supabase-keepalive
+on:
+  schedule: [{ cron: '17 3 */3 * *' }]
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping leaderboard RPC
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ]; then echo "SUPABASE_URL not set, skipping"; exit 0; fi
+          curl -fsS -X POST "$URL/rest/v1/rpc/daily_leaderboard" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+            -d "{\"d\":\"$(date -u +%F)\"}" > /dev/null

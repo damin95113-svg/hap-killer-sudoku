@@ -123,6 +123,8 @@ const ko: Dict = {
     watchAd: '광고 보고 +3회',
     adLoading: '광고 불러오는 중…',
     adThanks: '고마워요! 풀이 설명 3회를 추가했어요.',
+    adPreview: '광고 미리보기',
+    adPreviewBody: '출시된 앱에서는 여기서 짧은 동영상 광고가 나와요. 합을 응원해 주셔서 고마워요!',
   },
   settings: {
     title: '설정',
@@ -248,6 +250,7 @@ const ko: Dict = {
     signIn: '로그인하고 랭킹에 참여하기',
   },
   share: {
+    level: (title, time) => `합 킬러 스도쿠 · ${title}\n⏱ ${time}`,
     daily: (n, time, hints, mistakes) => `합 킬러 스도쿠 #${n}\n⏱ ${time}  💡 ${hints}  ✗ ${mistakes}`,
     seed: (level, code, time) => `합 킬러 스도쿠 · ${level}\n코드 ${code} · ⏱ ${time}\n이 기록 깰 수 있어요?`,
   },
