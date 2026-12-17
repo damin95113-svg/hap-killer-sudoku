@@ -18,3 +18,12 @@ export const IconChart = () => <I d="M4 20V10M10 20V4M16 20v-7M22 20H2" />;
 export const IconClose = () => <I d="M6 6l12 12M18 6 6 18" />;
 export const IconWand = () => <I d="m15 4 5 5L9 20H4v-5L15 4ZM12 7l5 5" />;
 export const IconCal = () => <I d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6ZM4 10h16M9 2v4M15 2v4" />;
+export const IconStar = ({ filled = false }: { filled?: boolean }) => (
+  <svg width={22} height={22} viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.5Z" {...P} fill={filled ? 'currentColor' : 'none'} />
+  </svg>
+);
+export const IconUser = () => <I d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0" />;
+export const IconInfinity = () => <I d="M7.5 15.5C5 15.5 3 13.9 3 12s2-3.5 4.5-3.5C11 8.5 13 15.5 16.5 15.5 19 15.5 21 13.9 21 12s-2-3.5-4.5-3.5C13 8.5 11 15.5 7.5 15.5Z" />;
+export const IconTrophy = () => <I d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4.5a3 3 0 0 0 3.6 4M16 6h3.5a3 3 0 0 1-3.6 4M12 13v4M8 20h8M9.5 17h5" />;
+export const IconDownload = () => <I d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" />;

@@ -1,6 +1,6 @@
 # 합 (HAP) · 킬러 스도쿠
 
-케이지 합으로 푸는 킬러 스도쿠 PWA. React + TypeScript + Vite, 외부 런타임 의존성 없음.
+케이지 합으로 푸는 킬러 스도쿠. 웹(PWA) + Android/iOS(Capacitor). React + TypeScript + Vite.
 
 ## 실행
 ```
@@ -25,10 +25,21 @@ npx tsx scripts/assemble.ts
 npx tsx scripts/hintloop.ts 12   # 모든 레벨 샘플을 힌트만으로 완주하는지 확인
 ```
 
-## 앱스토어 배포
-PWA로 바로 설치 가능(manifest + service worker). 스토어용으로는 Capacitor로 감싸면 됨:
+## v2 구성
+- `src/engine/seed.ts`, `seedCode.ts`, `gen.worker.ts` 무한 모드: 공유 코드(A3-7Q4M-9XTZ-K) → 항상 같은 퍼즐. Web Worker에서 생성
+- `src/i18n/` 6개 언어(en, ko, ja, de, fr, es). `ui/*.ts` 화면 문구, `hints/*.ts` 힌트 설명문 렌더러
+- `src/ui/Tutorial.tsx` 첫 실행 슬라이드, 스포트라이트 코치마크, 팁 시트, 홈 화면 추가 안내
+- `src/ads/` 광고(AdMob · H5 Games Ads · 미리보기)와 광고 제거 구매(RevenueCat)
+- `src/cloud/` Supabase 로그인·동기화·오늘의 퍼즐 랭킹, `supabase/migrations/` DB 스키마
+- `android/`, `ios/` Capacitor 9 네이티브 프로젝트, `assets/` 아이콘 원본
+- `public/privacy.html`, `terms.html` 개인정보 처리방침·약관 (한/영)
+
+출시 절차와 필요한 계정·키는 [LAUNCH.md](LAUNCH.md)에 정리했어요.
+
+## 테스트
 ```
-npm i @capacitor/core @capacitor/cli @capacitor/android @capacitor/ios
-npx cap init "합" com.example.hap --web-dir dist
-npm run build && npx cap add android && npx cap add ios && npx cap sync
+npm run test:text    # 6개 언어 힌트 렌더링
+npm run test:seeds   # 공유 코드 골든 테스트
+npm run test:sound   # 논리 기법 건전성
+npm run test:hints   # 힌트만으로 완주
 ```

@@ -1,19 +1,37 @@
 {
   "name": "killer-sudoku",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "cap:sync": "npm run build:app && cap sync",
+    "android": "npm run cap:sync && cap open android",
+    "ios": "npm run cap:sync && cap open ios",
+    "test:sound": "tsx scripts/sound.ts",
+    "test:hints": "tsx scripts/hintloop.ts 8",
+    "test:seeds": "tsx scripts/seedgolden.ts",
+    "test:text": "tsx scripts/sample-text.ts",
+    "build:app": "tsc -b && vite build --mode app"
   },
   "dependencies": {
+    "@capacitor-community/admob": "^9.1.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/share": "^9.0.2",
+    "@revenuecat/purchases-capacitor": "^15.3.1",
+    "@supabase/supabase-js": "^2.120.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

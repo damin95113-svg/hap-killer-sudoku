@@ -1,6 +1,6 @@
 import { mulberry32, randInt } from '../src/engine/core';
 import { generate } from '../src/engine/generator';
-import { LEVELS } from './levels';
+import { LEVELS } from '../src/engine/levels';
 const L = LEVELS[Number(process.argv[2]) - 1];
 const N = Number(process.argv[3] ?? 10);
 let acc = 0; const t0 = Date.now();

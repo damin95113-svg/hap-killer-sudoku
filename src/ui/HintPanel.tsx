@@ -1,92 +1,106 @@
 import type { ReactNode } from 'react';
-import { TECHS } from '../engine/logic';
 import type { Hint } from '../engine/hint';
-import { cellKo } from '../engine/text';
+import { useI18n } from '../i18n';
 import { IconClose } from './icons';
 
-export interface HintView { hint: Hint; level: 1 | 2; step: number }
+/** level 1 = free pointer, level 2 = full explanation. `paid` once a token was spent on this hint. */
+export interface HintView { hint: Hint; level: 1 | 2; step: number; paid: boolean; out?: 'level' | 'apply' }
 
-const TIER = ['', '기본', '중급', '고급', '전문가'];
+/** Pointers and corrections are free; explanations and applying a logic step cost one daily token. */
+export const costsToken = (h: Hint) => h.kind === 'logic' || h.kind === 'reveal';
 
-export function HintPanel({ view, onLevel, onStep, onApply, onClose }: {
+export function HintPanel({ view, tokens, adBusy, onLevel, onStep, onApply, onClose, onWatchAd }: {
   view: HintView;
+  tokens: number;
+  adBusy: boolean;
   onLevel: (l: 1 | 2) => void;
   onStep: (k: number) => void;
   onApply: () => void;
   onClose: () => void;
+  onWatchAd: () => void;
 }) {
+  const { t, h: hl } = useI18n();
+  const T = t.hint;
   const h = view.hint;
-  let badge = '', title = '', body = '', applyLabel = '적용하기';
+
+  if (view.out) {
+    return (
+      <section className="hint" aria-live="polite">
+        <header>
+          <h3>{T.outTitle}</h3>
+          <button className="icon-btn" aria-label={T.close} onClick={onClose}><IconClose /></button>
+        </header>
+        <p>{T.outBody}</p>
+        <div className="hint-actions">
+          <button className="btn" onClick={() => onLevel(1)}>{t.common.back}</button>
+          <button className="btn primary" onClick={onWatchAd} disabled={adBusy}>{adBusy ? T.adLoading : T.watchAd}</button>
+        </div>
+      </section>
+    );
+  }
+
+  let badge = '', title = '', body = '', applyLabel = T.apply;
   let stepper: ReactNode = null;
   if (h.kind === 'mistake') {
-    badge = '확인'; title = '틀린 숫자가 있어요';
-    body = view.level === 1
-      ? '논리를 이어가기 전에, 정답과 다른 숫자를 먼저 바로잡아야 해요. 자세히 보면 위치를 알려드려요.'
-      : `${h.cells.map(cellKo).join(', ')}의 숫자가 정답과 달라요.`;
-    applyLabel = '틀린 숫자 지우기';
+    badge = T.check; title = T.mistakeTitle;
+    body = view.level === 1 ? T.mistakeL1 : T.mistakeL2(h.cells.map(hl.cell).join(', '));
+    applyLabel = T.eraseWrong;
   } else if (h.kind === 'badNote') {
-    badge = '확인'; title = '메모에서 정답 후보가 빠졌어요';
-    body = view.level === 1
-      ? '어떤 칸의 메모에 정답 숫자가 들어 있지 않아요. 메모를 기준으로 풀면 막힐 수 있어요.'
-      : `${h.cells.slice(0, 6).map(cellKo).join(', ')}${h.cells.length > 6 ? ' 외' : ''}의 메모를 다시 확인해 보세요.`;
-    applyLabel = '메모 복구하기';
+    badge = T.check; title = T.badNoteTitle;
+    body = view.level === 1 ? T.badNoteL1 : T.badNoteL2(h.cells.slice(0, 6).map(hl.cell).join(', ') + (h.cells.length > 6 ? ' …' : ''));
+    applyLabel = T.restoreNotes;
   } else if (h.kind === 'reveal') {
-    badge = '공개'; title = '이 칸을 열어볼게요';
-    body = `${cellKo(h.target.cell)} = ${h.target.digit}`;
+    badge = T.reveal; title = T.revealTitle;
+    body = `${hl.cell(h.target.cell)} = ${h.target.digit}`;
   } else if (h.kind === 'done') {
-    title = '모든 칸이 채워졌어요';
+    title = T.doneTitle;
   } else {
     const n = h.chain.length;
-    const last = h.chain[n - 1];
-    const names = [...new Set(h.chain.map((s) => s.title))];
-    badge = TIER[h.tier];
+    const r = h.chain.map((s) => hl.render(s));
+    const names = [...new Set(r.map((x) => x.title))];
+    badge = T.tiers[h.tier];
     if (view.level === 1) {
       title = names.length > 1 ? names.slice(-2).join(' → ') : names[0];
-      const first = h.chain[0];
-      body = h.more
-        ? `긴 추론이 필요한 국면이에요. ${first.nudge} 먼저 후보를 줄이는 ${n}단계를 보여드릴게요.`
-        : n > 1
-          ? `${first.nudge} 이 단서부터 ${n}단계를 거치면 숫자 하나가 확정돼요.`
-          : last.nudge;
+      body = h.more ? T.longIntro(r[0].nudge, n) : n > 1 ? T.chainIntro(r[0].nudge, n) : r[n - 1].nudge;
     } else {
-      const s = h.chain[view.step];
+      const s = r[view.step];
       title = s.title;
       body = s.detail;
       if (n > 1) {
         stepper = (
           <div className="stepper">
-            <button className="btn ghost sm" disabled={view.step === 0} onClick={() => onStep(view.step - 1)}>이전</button>
-            <div className="dots" aria-label={`${view.step + 1}/${n}단계`}>
+            <button className="btn ghost sm" disabled={view.step === 0} onClick={() => onStep(view.step - 1)}>{T.prev}</button>
+            <div className="dots" aria-label={T.steps(view.step + 1, n)}>
               {h.chain.map((_, k) => <span key={k} className={k === view.step ? 'on' : k < view.step ? 'past' : ''} />)}
             </div>
-            <button className="btn ghost sm" disabled={view.step === n - 1} onClick={() => onStep(view.step + 1)}>다음</button>
+            <button className="btn ghost sm" disabled={view.step === n - 1} onClick={() => onStep(view.step + 1)}>{T.next}</button>
           </div>
         );
       }
-      if (view.step === n - 1 && h.target) applyLabel = `${cellKo(h.target.cell)}에 ${h.target.digit} 놓기`;
-      else applyLabel = h.more ? `후보 지우기 (${n}단계)` : n > 1 ? `${n}단계 모두 적용` : '적용하기';
+      if (view.step === n - 1 && h.target) applyLabel = T.place(hl.cell(h.target.cell), h.target.digit);
+      else applyLabel = h.more ? T.applyBite(n) : n > 1 ? T.applyAll(n) : T.apply;
     }
   }
   const tierCls = h.kind === 'logic' ? ' t' + h.tier : '';
+  const showTokens = costsToken(h) && !view.paid;
   return (
     <section className="hint" aria-live="polite">
       <header>
         {badge && <span className={'badge' + tierCls}>{badge}</span>}
         <h3>{title}</h3>
-        {h.kind === 'logic' && view.level === 2 && h.chain.length > 1 && <span className="count">{view.step + 1}/{h.chain.length}</span>}
-        <button className="icon-btn" aria-label="힌트 닫기" onClick={onClose}><IconClose /></button>
+        {h.kind === 'logic' && view.level === 2 && h.chain.length > 1 && <span className="count">{T.steps(view.step + 1, h.chain.length)}</span>}
+        <button className="icon-btn" aria-label={T.close} onClick={onClose}><IconClose /></button>
       </header>
       <p>{body}</p>
       {stepper}
       <div className="hint-actions">
-        {view.level === 1 && h.kind !== 'reveal' && h.kind !== 'done' && <button className="btn" onClick={() => onLevel(2)}>자세히 보기</button>}
+        {view.level === 1 && h.kind !== 'reveal' && h.kind !== 'done' && <button className="btn" onClick={() => onLevel(2)} data-tour="hint-more">{T.showMore}</button>}
         {h.kind !== 'done' && <button className="btn primary" onClick={onApply}>{applyLabel}</button>}
       </div>
-      {h.kind === 'logic' && h.more > 0 && view.level === 2 && (
-        <p className="hint-foot">적용하면 메모에 반영돼요. 숫자를 확정하기까지 {h.more > 8 ? '꽤 긴 추론이 이어져요' : `약 ${h.more}단계가 더 남았어요`}. 힌트를 다시 누르면 이어서 안내해요.</p>
-      )}
+      {showTokens && <p className="hint-foot">{T.tokens(tokens)}</p>}
+      {h.kind === 'logic' && h.more > 0 && view.level === 2 && <p className="hint-foot">{T.more(h.more)}</p>}
       {h.kind === 'logic' && view.level === 2 && (
-        <p className="hint-foot">사용 기법: {[...new Set(h.chain.map((s) => TECHS[s.tech].name))].join(', ')}</p>
+        <p className="hint-foot">{T.techs([...new Set(h.chain.map((s) => hl.tech[s.tech]))].join(', '))}</p>
       )}
     </section>
   );

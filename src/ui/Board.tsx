@@ -1,6 +1,7 @@
 import { memo, useMemo, useRef } from 'react';
 import { bit, boxOf, colOf, digitsOf, rowOf } from '../engine/core';
 import type { Cage, CellDigit } from '../engine/types';
+import { useI18n } from '../i18n';
 
 export interface BoardOverlay {
   region: number[];
@@ -74,12 +75,13 @@ const GridLines = memo(function GridLines() {
     <g pointerEvents="none">
       <path d={thin.join('')} className="g-thin" />
       <path d={thick.join('')} className="g-thick" />
-      <rect x={1.5} y={1.5} width={897} height={897} rx={10} className="g-frame" />
+      <rect x={1.5} y={1.5} width={897} height={897} rx={14} className="g-frame" />
     </g>
   );
 });
 
 export const Board = memo(function Board(p: Props) {
+  const { t } = useI18n();
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ active: boolean; last: number; moved: boolean; start: number }>({ active: false, last: -1, moved: false, start: -1 });
 
@@ -122,19 +124,36 @@ export const Board = memo(function Board(p: Props) {
       if (ov.place?.cell === i) f = 'var(--cell-target)';
     } else {
       if (peer || (p.highlightPeers && selCage >= 0 && cageMap[i] === selCage)) f = 'var(--cell-peer)';
-      if (p.highlightSame && selDigit && p.values[i] === selDigit) f = 'var(--cell-same)';
-      if (selSet.has(i)) f = 'var(--cell-sel)';
+      // the selected cells themselves are drawn by the animated selection layer below
     }
     fills.push(f);
   }
 
+  const cursorOn = !ov && !p.readOnly && primary >= 0;
+  // appearing from nothing: fade in place instead of gliding from the last position
+  const wasOn = useRef(false);
+  const jump = cursorOn && !wasOn.current;
+  wasOn.current = cursorOn;
   return (
+    <div className="board-box">
+    {/* cell fills live in a lower layer; the selection cursor is an HTML layer so its glide runs on the compositor */}
+    <svg className="board-under" viewBox="-4 -4 908 908" aria-hidden="true">
+      <rect x={0} y={0} width={900} height={900} rx={14} style={{ fill: 'var(--cell)' }} />
+      {fills.map((f, i) => (f === 'var(--cell)' ? null : (
+        <rect key={i} x={colOf(i) * S} y={rowOf(i) * S} width={S} height={S} style={{ fill: f }} />
+      )))}
+      {!ov && !p.readOnly && sel.length > 1 && sel.map((c) => (
+        <rect key={'s' + c} x={colOf(c) * S + 2} y={rowOf(c) * S + 2} width={S - 4} height={S - 4} rx={10} className="sel-multi" />
+      ))}
+    </svg>
+    <div className={'sel-cursor' + (cursorOn ? '' : ' off') + (jump ? ' jump' : '')} aria-hidden="true"
+      style={{ transform: `translate(${(Math.max(primary, 0) % 9) * 104.1667}%, ${Math.floor(Math.max(primary, 0) / 9) * 104.1667}%)` }} />
     <svg
       ref={svgRef}
       className={'board' + (p.paused ? ' paused' : '')}
       viewBox="-4 -4 908 908"
       role="grid"
-      aria-label="킬러 스도쿠 보드"
+      aria-label={t.game.board}
       onPointerDown={(e) => {
         if (p.readOnly) return;
         const c = cellFromEvent(e);
@@ -154,22 +173,18 @@ export const Board = memo(function Board(p: Props) {
       onPointerUp={() => (drag.current.active = false)}
       onPointerCancel={() => (drag.current.active = false)}
     >
-      <rect x={0} y={0} width={900} height={900} rx={10} style={{ fill: 'var(--cell)' }} />
-      {fills.map((f, i) => (f === 'var(--cell)' ? null : (
-        <rect key={i} x={colOf(i) * S} y={rowOf(i) * S} width={S} height={S} style={{ fill: f }} />
-      )))}
       <GridLines />
       <g pointerEvents="none">
         {p.cages.map((_c, k) => (
-          <path key={k} d={cagePaths[k]} className={'cage' + (ovCages.has(k) ? ' cage-hint' : '') + (!ov && k === selCage ? ' cage-sel' : '')} />
+          <path key={k} d={cagePaths[k]} className={'cage' + (ovCages.has(k) ? ' cage-hint' : '') + (!ov && p.highlightPeers && k === selCage ? ' cage-sel' : '')} />
         ))}
         {p.cages.map((c, k) => {
           const i = c.cells[0];
           const x = colOf(i) * S, y = rowOf(i) * S;
           const w = c.sum >= 10 ? 33 : 20;
           return (
-            <g key={'s' + k}>
-              <rect x={x + 3} y={y + 3} width={w} height={26} rx={4} style={{ fill: fills[i] }} />
+            <g key={'s' + k} data-tour={k === 0 ? 'sum' : undefined}>
+              <rect x={x + 3} y={y + 3} width={w} height={26} rx={4} style={{ fill: !ov && !p.readOnly && selSet.has(i) ? 'var(--cell-sel)' : fills[i] }} className="sum-knock" />
               <text x={x + 5.5} y={y + 23} className={'sum' + (ovCages.has(k) ? ' sum-hint' : '')}>{c.sum}</text>
             </g>
           );
@@ -183,13 +198,13 @@ export const Board = memo(function Board(p: Props) {
               const wrong = (p.mistakeCheck && v !== p.solution[i]) || p.conflicts.has(i);
               return (
                 <g key={i}>
-                  <text x={x + 50} y={y + 54} className={'digit' + (wrong ? ' wrong' : '')}>{v}</text>
+                  <text key={v} x={x + 50} y={y + 54} className={'digit' + (wrong ? ' wrong' : '') + (p.highlightSame && !ov && selDigit === v ? ' same' : '') + (p.readOnly ? '' : ' pop')}>{v}</text>
                   {wrong && <rect x={x + 36} y={y + 82} width={28} height={4} rx={2} className="wrong-bar" />}
                 </g>
               );
             }
             if (ov && ov.place?.cell === i) {
-              return <text key={i} x={x + 50} y={y + 54} className="digit digit-hint">{ov.place.digit}</text>;
+              return <text key={i} x={x + 50} y={y + 54} className="digit digit-hint pop">{ov.place.digit}</text>;
             }
             const useCand = ov?.cand && showCand.has(i);
             const mask = useCand ? ov!.cand![i] : p.notes[i];
@@ -213,7 +228,8 @@ export const Board = memo(function Board(p: Props) {
           })}
         </g>
       )}
-      {p.paused && <text x={450} y={460} className="paused-label">일시정지</text>}
+      {p.paused && <text x={450} y={460} className="paused-label">{t.game.paused}</text>}
     </svg>
+    </div>
   );
 });

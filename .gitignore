@@ -23,3 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 gen
+
+# env files hold keys
+.env
+.env.*
+!.env.example

@@ -1,4 +1,4 @@
-import type { GenOptions, Grade } from '../src/engine/generator';
+import type { GenOptions, Grade } from './generator';
 export interface LevelCfg { level: number; name: string; lo: number; hi: number; opt: Omit<GenOptions, 'targetCages'>; }
 export const LEVELS: LevelCfg[] = [
   { level: 1, name: '입문', lo: 33, hi: 37, opt: { maxTier: 1, maxSize: 4, maxSingles: 4 } },
