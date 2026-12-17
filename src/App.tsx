@@ -24,6 +24,7 @@ import { loadFavs, markTut, mergeFavs, seenTut, type Fav, type TutKey } from './
 import { initAds, interstitialAfterWin, noteWin } from './ads/ads';
 import { refreshEntitlement } from './ads/iap';
 import * as cloud from './cloud/cloud';
+import { trackStart, trackWin } from './cloud/track';
 import { isNative } from './platform';
 
 type Screen = 'home' | 'game' | 'guide' | 'stats' | 'favorites' | 'account' | 'board';
@@ -138,6 +139,7 @@ export default function App() {
     setScreen('game');
     setWinRank(null);
     if (session) void cloud.startRun(g.pid).catch(() => {});
+    trackStart(g.pid, g.level);
   };
 
   const generating = async (level: number, run: (cb: (a: number) => void) => Promise<Puzzle>) => {
@@ -230,6 +232,7 @@ export default function App() {
     const r = recordWin(records, g);
     setRecords(r);
     push(r, favs);
+    trackWin(g.pid, g.level);
     void rankWin(g);
   };
   // world ranking for the finished run: submit when signed in, otherwise show where it would land
