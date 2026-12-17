@@ -53,7 +53,12 @@ export default function App() {
   const toast = useToast();
   const [screen, setScreen] = useState<Screen>('home');
   const [game, setGameState] = useState<Game | null>(() => load<Game | null>('game', null));
-  const [settings, setSettings] = useState<Settings>(() => ({ ...DEFAULT_SETTINGS, ...load<Partial<Settings>>('settings', {}) }));
+  const [settings, setSettings] = useState<Settings>(() => {
+    const saved = load<Partial<Settings>>('settings', {});
+    // v2 design: selecting a cell colours only that cell; older saves get the new calm default once
+    if (load<number>('settingsVer', 1) < 2) { delete saved.highlightPeers; delete saved.highlightSame; save('settingsVer', 2); }
+    return { ...DEFAULT_SETTINGS, ...saved };
+  });
   const [records, setRecords] = useState<Records>(() => loadRecords());
   const [favs, setFavs] = useState<Fav[]>(() => loadFavs());
   const [showSettings, setShowSettings] = useState(false);

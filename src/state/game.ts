@@ -34,7 +34,7 @@ export interface Settings {
   showTimer: boolean;
 }
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'system', mistakeCheck: false, highlightSame: true, highlightPeers: true, autoClean: true, showTimer: true,
+  theme: 'system', mistakeCheck: false, highlightSame: false, highlightPeers: false, autoClean: true, showTimer: true,
 };
 
 const HISTORY_CAP = 400;
