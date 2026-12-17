@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
 import { IconBulb, IconClose } from './icons';
+import { muteTuts } from '../state/prefs';
 
 interface Slide { title: string; body: string }
 
@@ -64,6 +65,7 @@ export function Onboarding({ onStart, onSkip }: { onStart: () => void; onSkip: (
         <h3 id="tut-title">{slides[k].title}</h3>
         <p>{slides[k].body}</p>
         <Dots n={slides.length} k={k} />
+        <button className="tut-never" onClick={() => { muteTuts(); onSkip(); }}>{t.tut.never}</button>
         <div className="row-end">
           {k > 0 && <button className="btn ghost" onClick={() => setK(k - 1)}>{t.common.back}</button>}
           {last
@@ -86,6 +88,7 @@ export function TipSheet({ slides, onDone, icon }: { slides: Slide[]; onDone: ()
         <h3 id="tip-title">{slides[k].title}</h3>
         <p>{slides[k].body}</p>
         {slides.length > 1 && <Dots n={slides.length} k={k} />}
+        <button className="tut-never" onClick={() => { muteTuts(); onDone(); }}>{t.tut.never}</button>
         <div className="row-end">
           {!last && <button className="btn ghost" onClick={onDone}>{t.common.skip}</button>}
           <button className="btn primary" onClick={() => (last ? onDone() : setK(k + 1))}>{last ? t.common.ok : t.common.next}</button>
@@ -146,6 +149,7 @@ export function Coach({ steps, onDone }: { steps: CoachStep[]; onDone: () => voi
       <div className="coach-tip" style={tipStyle} role="dialog" aria-modal="true" aria-live="polite" onClick={(e) => e.stopPropagation()}>
         <strong>{s.title}</strong>
         <p>{s.body}</p>
+        <button className="tut-never" onClick={() => { muteTuts(); onDone(); }}>{t.tut.never}</button>
         <div className="coach-foot">
           <span className="muted">{steps.length > 1 ? t.tut.stepOf(k + 1, steps.length) : ''}</span>
           {!last && <button className="btn ghost sm" onClick={onDone}>{t.common.skip}</button>}

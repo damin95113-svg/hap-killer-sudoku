@@ -287,6 +287,7 @@ const es: Dict = {
   },
   tut: {
     stepOf: (k, n) => `${k} / ${n}`,
+    never: 'No volver a mostrar tutoriales',
     onboarding: [
       { title: 'Bienvenido a HAP', body: 'El sudoku killer no tiene números dados. Cada pista es una suma.' },
       { title: 'Jaulas y sumas', body: 'Las casillas de una jaula punteada suman el numerito de su esquina, y una jaula nunca repite número. Filas, columnas y cajas siguen teniendo del 1 al 9 una vez.' },
