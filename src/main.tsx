@@ -5,6 +5,7 @@ import App from './App';
 import { I18nProvider } from './i18n';
 import { ToastProvider } from './ui/Toast';
 import { isNative } from './platform';
+import { trackView } from './cloud/track';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -22,3 +23,6 @@ try {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 } catch { /* sandboxed */ }
+
+// count the visit for the owner's /stats/ page (no-op without Supabase)
+try { if (window.top === window.self || isNative) setTimeout(trackView, 1200); } catch { /* sandboxed */ }

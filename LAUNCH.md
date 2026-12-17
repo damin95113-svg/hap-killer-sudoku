@@ -26,7 +26,7 @@
 ## 2. Supabase (로그인·동기화·랭킹, 무료)
 
 1. supabase.com에서 프로젝트 생성 (리전: 아시아는 Tokyo, 미국 중심이면 us-east)
-2. SQL Editor에 `supabase/migrations/`의 `0001_init.sql` → `0002_rankings.sql` → `0003_known_solutions.sql`을 순서대로 붙여 넣고 각각 Run (랭킹: 퍼즐별 타임어택, 주간·전체 점수)
+2. SQL Editor에 `supabase/migrations/`의 `0001_init.sql` → `0002_rankings.sql` → `0003_known_solutions.sql` → `0004_analytics.sql`을 순서대로 붙여 넣고 각각 Run (랭킹: 퍼즐별 타임어택, 주간·전체 점수 / 0004: 방문 통계)
    - 선택: Database → Extensions에서 `pg_cron`을 켜고 `select cron.schedule('hap-prune', '0 4 * * *', 'select public.prune_runs()');` 실행 (혼자만 푼 오래된 무한 퍼즐 기록 정리)
    - 퍼즐 은행을 바꾸면 `npx tsx scripts/known-solutions.ts`로 `0003`을 다시 만들고 실행
 3. Authentication → URL Configuration
@@ -40,6 +40,12 @@
 6. GitHub 저장소 Settings → Secrets → Actions에 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL` 등록
    - `supabase-keepalive` 워크플로가 3일마다 접속해서 무료 프로젝트가 7일 휴면으로 멈추지 않게 해요.
    - `supabase-backup` 워크플로가 매주 DB를 덤프해 90일 보관해요 (무료 플랜엔 백업이 없어요).
+7. 방문 통계 페이지: `https://hap-sudoku.pages.dev/stats/`
+   - 처음 열면 이 페이지 전용 비밀번호를 정해요. 그 뒤로는 그 비밀번호로만 열려요 (검색엔진에는 안 나와요).
+   - 오늘/7일/30일 방문자, 지금 접속 중, 유입 경로, 많이 본 페이지, 지역(시간대), 언어, 기기, 게임 시작·완료, 회원 수.
+   - 들어갈 때 "이 기기의 내 방문은 빼기"를 켜 두면 내 접속은 안 세요.
+   - 비밀번호를 잊으면 SQL Editor에서 `delete from public.stats_key;` 실행 후 다시 정하면 돼요.
+   - 선택: pg_cron에 `select cron.schedule('hap-prune-events', '0 4 * * *', 'select public.prune_events()');` (400일 지난 기록 정리)
 
 ## 3. 광고 수익
 

@@ -256,7 +256,7 @@ footer a{color:var(--muted)}
 }
 
 export function robots(site: string): string {
-  return `User-agent: *\nAllow: /\n${site ? `Sitemap: ${site}sitemap.xml\n` : ''}`;
+  return `User-agent: *\nAllow: /\nDisallow: /stats/\n${site ? `Sitemap: ${site}sitemap.xml\n` : ''}`;
 }
 
 export function sitemap(site: string, extra: string[] = []): string {
